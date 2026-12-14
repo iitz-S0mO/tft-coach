@@ -118,7 +118,7 @@
     const words = await ocr();
     // 1) Boutique : la ligne qui contient le plus de noms de champions.
     const findShop = (ws) => {
-      const cands = phrases(ws).map((p) => ({ ...p, ...bestName(p.text) })).filter((p) => p.name && p.score >= 0.72);
+      const cands = phrases(ws).map((p) => ({ ...p, ...bestName(p.text) })).filter((p) => p.name && p.score >= 0.65);
       const rows = [];
       cands.forEach((p) => { const row = rows.find((r) => Math.abs(r.cy - p.cy) < p.h); if (row) row.ps.push(p); else rows.push({ cy: p.cy, ps: [p] }); });
       rows.sort((a, b) => b.ps.length - a.ps.length || b.cy - a.cy);
@@ -152,22 +152,28 @@
       if (v >= 1 && v <= 10) level = { v, box: [lw.x0, lw.y0, (nx ? nx.x1 : lw.x1) - lw.x0, lw.h] };
     }
 
-    // 3) Or : chiffres blancs juste à droite des pourcentages de chances (même ligne que le niveau).
+    // 3) Or : chiffres blancs au centre de la barre, à une distance fixe du « Niv. » (proportionnelle à la hauteur d'écran).
     let gold = null;
-    // les 5 pourcentages de chances forment un groupe serré : on s'arrête au premier grand écart
-    const pct = [];
-    words.filter((x) => /%/.test(x.text) && (!lw || Math.abs(x.cy - lw.cy) < lw.h * 1.5)).sort((a, b) => a.x0 - b.x0)
-      .forEach((x) => { if (!pct.length || (pct.length < 5 && x.x0 - pct[pct.length - 1].x1 < 0.08 * W)) pct.push(x); });
-    const ref = pct.length ? pct : lw ? [lw] : [];
-    if (ref.length) {
-      const rowY = ref.reduce((a, b) => a + b.cy, 0) / ref.length, hh = ref[0].h;
-      const gx = pct.length ? Math.max(...pct.map((x) => x.x1)) + 0.01 * W : lw.x1 + 0.35 * W;
-      const gw = Math.min(0.2 * W, W - gx), gy = rowY - hh * 1.3, gh = hh * 2.6;
-      if (gw > 5) {
-        const { c: gc, ink } = cropPx(gx, gy, gw, gh, Math.min(5, Math.max(1, 90 / gh)), "white");
-        let v = null;
-        if (ink > 8) { const gt = (await w.num.recognize(gc)).data.text; const m = gt.match(/\d+/); if (m && +m[0] <= 999) v = +m[0]; }
-        gold = { v, box: [gx, gy, gw, gh] };
+    const readGold = async (gx, gy, gw, gh) => {
+      gx = Math.max(0, gx); gw = Math.min(gw, W - gx);
+      if (gw < 5) return null;
+      const { c: gc, ink } = cropPx(gx, gy, gw, gh, Math.min(5, Math.max(1, 90 / gh)), "white");
+      let v = null;
+      if (ink > 8) { const m = (await w.num.recognize(gc)).data.text.match(/\d+/); if (m && +m[0] <= 999) v = +m[0]; }
+      return { v, box: [gx, gy, gw, gh] };
+    };
+    if (lw) {
+      gold = await readGold(lw.x0 + 0.53 * H, lw.cy - lw.h * 1.4, 0.2 * H, lw.h * 2.8);
+    }
+    if (!gold || gold.v == null) {
+      // repli : juste à droite des pourcentages de chances
+      const pct = [];
+      words.filter((x) => /%/.test(x.text) && (!lw || Math.abs(x.cy - lw.cy) < lw.h * 1.5)).sort((a, b) => a.x0 - b.x0)
+        .forEach((x) => { if (!pct.length || (pct.length < 5 && x.x0 - pct[pct.length - 1].x1 < 0.08 * W)) pct.push(x); });
+      if (pct.length) {
+        const rowY = pct.reduce((a, b) => a + b.cy, 0) / pct.length, hh = pct[0].h;
+        const g2 = await readGold(Math.max(...pct.map((x) => x.x1)) + 0.01 * W, rowY - hh * 1.3, 0.2 * W, hh * 2.6);
+        if (g2 && (g2.v != null || !gold)) gold = g2;
       }
     }
 

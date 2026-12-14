@@ -62,6 +62,8 @@ app.whenReady().then(() => {
     for (const [n, w] of [["coach", coach], ["hud", overlay]]) w.webContents.on("console-message", (e) => console.log(`[${n}]`, e.message || e));
     setTimeout(async () => {
       console.log("[status]", await coach.webContents.executeJavaScript('document.getElementById("livestatus").textContent'));
+      const snap = await coach.webContents.executeJavaScript("window.__coachSnapshot && window.__coachSnapshot()");
+      if (snap && snap.png) { fs.writeFileSync("/tmp/coach-snap.png", Buffer.from(snap.png.split(",")[1], "base64")); fs.writeFileSync("/tmp/coach-snap.json", snap.info); }
       console.log("[panel]", await overlay.webContents.executeJavaScript('document.getElementById("panel").textContent'));
       if (process.env.COACH_DEBUG === "quit") app.quit();
     }, 15000);
