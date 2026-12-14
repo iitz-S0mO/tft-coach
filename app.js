@@ -319,6 +319,58 @@
       </div>`;
     }).join("") + (res.length > 6 ? `<details><summary>Voir les ${res.length - 6} autres compos</summary>${res.slice(6).map((r) => `<div class="muted">${Math.round(r.total * 100)}% · <span class="tier t${r.comp.tier}">${r.comp.tier}</span> ${esc(r.comp.name)}</div>`).join("")}</details>` : "");
     renderShopAdvice(res, inv);
+    renderPlacement(res[0]);
+  }
+
+  // ---------- Placement conseillé ----------
+  const FRONT = ["Frontman", "Bodyguard", "Juggernaut", "Country", "Emo", "Synthwave", "Slayer", "Disco", "Beat Master", "Melodic Heart", "Gu Feng"];
+  const BACK = ["Trickshot", "Arcanist", "Hitmaker", "Encore", "Prodigy", "Indie", "Composer", "Producer", "Tango", "8-Bit", "Hype Man", "Goth"];
+  function renderPlacement(top) {
+    const best = {};
+    S.units.filter((u) => u.zone !== "shop").forEach((u) => { if (!best[u.name] || best[u.name].star < u.star) best[u.name] = u; });
+    const owned = Object.values(best);
+    const box = $("#placement");
+    if (!owned.length) { box.innerHTML = '<span class="muted">Ajoute tes champions (ou lance la lecture) pour voir où les placer.</span>'; return; }
+    const comp = top.comp, carries = comp.carries.map((x) => x[0]), tanks = comp.tanks.map((x) => x[0]);
+    const N = Math.max(1, Math.min(10, S.level || 1));
+    const tc = traitCounts(owned.map((u) => u.name));
+    const val = (u) => {
+      const n = u.name, c = U[n].cost;
+      let v = c * 2 + u.star * 6;
+      if (carries.includes(n)) v += 30; else if (tanks.includes(n)) v += 22; else if (comp.board.includes(n)) v += 12;
+      U[n].traits.forEach((t) => { if (T.traits[t] && tc[t] >= 2) v += 3; });
+      return v;
+    };
+    const chosen = owned.slice().sort((a, b) => val(b) - val(a)).slice(0, N);
+    const role = (n) => carries.includes(n) ? "carry" : tanks.includes(n) ? "tank"
+      : U[n].traits.some((t) => FRONT.includes(t)) && !U[n].traits.some((t) => BACK.includes(t)) ? "tank"
+      : U[n].traits.some((t) => BACK.includes(t)) ? "back" : "tank";
+    const grid = Array.from({ length: 4 }, () => Array(7).fill(null));
+    const front = chosen.filter((u) => role(u.name) === "tank");
+    const back = chosen.filter((u) => role(u.name) !== "tank").sort((a, b) => (role(b.name) === "carry") - (role(a.name) === "carry") || carries.indexOf(a.name) - carries.indexOf(b.name));
+    const fcols = [3, 2, 4, 1, 5, 0, 6], bcols = [6, 5, 0, 4, 1, 3, 2];
+    front.forEach((u, i) => { const r = i < 7 ? 0 : 1; grid[r][fcols[i % 7]] = u; });
+    back.forEach((u, i) => { const r = i < 7 ? 3 : 2; grid[r][bcols[i % 7]] = u; });
+    const cell = (u) => u ? `<div class="hex k${U[u.name].cost} ${role(u.name)}" title="${esc(U[u.name].traits.map(tfr).join(", "))}">${esc(u.name)}${u.star > 1 ? "<i>" + "★".repeat(u.star) + "</i>" : ""}</div>` : '<div class="hex"></div>';
+    const rows = grid.map((r, i) => `<div class="hexrow${i % 2 ? " odd" : ""}">${r.map(cell).join("")}</div>`).join("");
+    // conseils
+    const tips = [];
+    const onBoard = new Set(S.units.filter((u) => u.zone === "board").map((u) => u.name));
+    const put = chosen.filter((u) => !onBoard.has(u.name)).map((u) => u.name);
+    const out = [...onBoard].filter((n) => !chosen.some((u) => u.name === n));
+    if (put.length) tips.push(`Pose sur le plateau : <b>${put.map(esc).join(", ")}</b>.`);
+    if (out.length) tips.push(`Remets sur le banc : ${out.map(esc).join(", ")}.`);
+    const c0 = back.find((u) => role(u.name) === "carry") || back[0];
+    if (c0) tips.push(`<b>${esc(c0.name)}</b> dans le coin arrière : c'est ta carry, loin des assassins et protégée par la ligne avant.`);
+    if (front.length) tips.push(`Devant : ${front.map((u) => esc(u.name)).join(", ")} encaissent les coups${front.length > 1 ? ", côte à côte au centre" : ""}.`);
+    const act = traitCounts(chosen.map((u) => u.name));
+    const actives = Object.entries(act).filter(([t, n]) => T.traits[t] && n >= T.traits[t][0]).map(([t, n]) => `${tfr(t)} ${n}`);
+    const near = Object.entries(act).filter(([t, n]) => T.traits[t] && T.traits[t].find((b) => b > n) === n + 1)
+      .map(([t]) => { const add = owned.find((u) => !chosen.includes(u) && U[u.name].traits.includes(t)); return add ? `${esc(add.name)} activerait ${tfr(t)} ${act[t] + 1}` : null; }).filter(Boolean);
+    if (actives.length) tips.push(`Traits actifs avec ce placement : ${actives.join(", ")}.`);
+    if (near.length) tips.push(`À un champion près : ${near.slice(0, 2).join(" ; ")} (en échange d'une unité plus faible).`);
+    box.innerHTML = `<div class="muted" style="margin-bottom:6px">Niveau ${N} : ${N} champion${N > 1 ? "s" : ""} sur le plateau · pour viser « ${esc(comp.name)} »</div>
+      <div class="hexes"><div class="side">Vers l'ennemi ↑</div>${rows}</div><ul class="why">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
   }
 
   function renderShopAdvice(res, inv) {

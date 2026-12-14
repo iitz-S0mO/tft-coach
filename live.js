@@ -168,9 +168,9 @@
       }
     }
 
-    // 4) Banc : barres de vie vertes + couleur du petit cadre (bronze/argent/or/turquoise = 1/2/3/4★).
-    const bench = findBench(nameY);
-    return { shop, level, gold, bench };
+    // 4) Banc et plateau : barres de vie vertes + couleur du petit cadre (bronze/argent/or/turquoise = 1/2/3/4★).
+    const { bench, board } = findUnits(nameY);
+    return { shop, level, gold, bench, board };
   }
 
   function starOf([r, g, b]) {
@@ -181,38 +181,45 @@
     if (r > g && g > b) return 1;                        // bronze
     return 0;
   }
-  function findBench(nameY) {
+  function findUnits(nameY) {
     const W = frame.width, H = frame.height;
-    const yA = Math.round(H * 0.25), yB = Math.round(Z.hud.y * H);
-    if (yB <= yA) return [];
+    const yA = Math.round(H * 0.15), yB = Math.round(Z.hud.y * H);
+    if (yB <= yA) return { bench: [], board: [] };
     const img = fctx.getImageData(0, yA, W, yB - yA).data;
-    const minRun = Math.max(10, W * 0.012);
+    const minRun = Math.max(10, W * 0.012), maxGap = Math.max(3, Math.round(W * 0.003));
     const bars = [];
     for (let y = 0; y < yB - yA; y++) {
-      let run = 0;
+      // une barre de vie peut être coupée par de petits traits (paliers de PV des unités costauds) : on tolère des trous
+      let start = -1, lastG = -1;
       for (let x = 0; x <= W; x++) {
         const i = (y * W + x) * 4;
-        if (x < W && img[i + 1] > 170 && img[i] < 100 && img[i + 2] < 100) { run++; continue; }
-        if (run >= minRun) {
-          const x0 = x - run, x1 = x, Y = y + yA;
-          const b = bars.find((b) => Y - b.y1 <= 2 && x0 < b.x1 + 4 && b.x0 < x1 + 4);
-          if (b) { b.y1 = Y; b.x0 = Math.min(b.x0, x0); b.x1 = Math.max(b.x1, x1); } else bars.push({ x0, x1, y0: Y, y1: Y });
+        const g = img[i + 1], green = x < W && g > 110 && img[i] < g * 0.55 && img[i + 2] < g * 0.55; // vert vif ou plus foncé selon l'unité
+        if (green) { if (start < 0) start = x; lastG = x; continue; }
+        if (start >= 0 && (x - lastG > maxGap || x === W)) {
+          const x0 = start, x1 = lastG + 1, Y = y + yA;
+          if (x1 - x0 >= minRun) {
+            const b = bars.find((b) => Y - b.y1 <= 2 && x0 < b.x1 + 4 && b.x0 < x1 + 4);
+            if (b) { b.y1 = Y; b.x0 = Math.min(b.x0, x0); b.x1 = Math.max(b.x1, x1); } else bars.push({ x0, x1, y0: Y, y1: Y });
+          }
+          start = -1;
         }
-        run = 0;
       }
     }
     const benchMin = nameY != null ? nameY - 0.42 * H : 0.57 * H;
-    return bars.filter((b) => b.y0 > benchMin && b.y1 - b.y0 < H * 0.02).sort((a, b) => a.x0 - b.x0).map((b) => {
+    const boardMin = benchMin - 0.3 * H;
+    // une barre épaisse = ta petite légende (avatar), on l'ignore
+    const units = bars.filter((b) => b.y0 > boardMin && b.y1 - b.y0 + 1 <= Math.max(3, H * 0.0075)).sort((a, b) => a.y0 - b.y0 || a.x0 - b.x0).map((b) => {
       // couleur moyenne du cadre à gauche de la barre (on ignore le fond sombre, le vert et le violet du plateau)
       const sx = Math.max(0, Math.round(b.x0 - 0.012 * W)), sw = Math.max(1, Math.round(b.x0 - sx)), sy = Math.max(0, b.y0 - 3), sh = b.y1 - b.y0 + 8;
       const d = fctx.getImageData(sx, sy, sw, sh).data;
       let R = 0, G = 0, B = 0, n = 0;
       for (let i = 0; i < d.length; i += 4) {
-        if (d[i] + d[i + 1] + d[i + 2] < 200 || (d[i + 1] > 150 && d[i] < 100) || d[i + 2] > d[i] + 20) continue;
+        if (d[i] + d[i + 1] + d[i + 2] < 200 || (d[i + 1] > 110 && d[i] < d[i + 1] * 0.55) || d[i + 2] > d[i] + 20) continue;
         R += d[i]; G += d[i + 1]; B += d[i + 2]; n++;
       }
-      return { box: [sx, b.y0 - 4, b.x1 - sx, b.y1 - b.y0 + 8], star: n ? starOf([R / n, G / n, B / n]) : 0 };
+      return { y: b.y0, box: [sx, b.y0 - 4, b.x1 - sx, b.y1 - b.y0 + 8], star: n ? starOf([R / n, G / n, B / n]) : 0 };
     });
+    return { bench: units.filter((u) => u.y > benchMin).sort((a, b) => a.box[0] - b.box[0]), board: units.filter((u) => u.y <= benchMin) };
   }
 
   // ---------- HUD ----------
@@ -243,6 +250,7 @@
     if (last.level) box(last.level.box, COL.ok, "Niv. " + last.level.v);
     if (last.gold) box(last.gold.box, last.gold.v == null ? COL.bad : COL.ok, last.gold.v == null ? "Or ?" : "Or " + last.gold.v);
     last.bench.forEach((b) => box(b.box, b.star ? COL.ok : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
+    last.board.forEach((b) => box(b.box, b.star ? "#7cf3ff" : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
   }
 
   // ---------- Boucle ----------
@@ -264,7 +272,8 @@
       const t0 = performance.now();
       last = await analyse();
       draw();
-      const bs = last.bench.length ? ` · banc : ${last.bench.map((b) => (b.star ? b.star + "★" : "?")).join(" ")}` : "";
+      const st = (a) => a.map((b) => (b.star ? b.star + "★" : "?")).join(" ");
+      const bs = (last.board.length ? ` · plateau : ${st(last.board)}` : "") + (last.bench.length ? ` · banc : ${st(last.bench)}` : "");
       status(`Boutique : ${last.shop.map((s) => s.name).join(", ") || "rien de lu"} · or ${last.gold?.v ?? "?"} · niveau ${last.level?.v ?? "?"}${bs} · ${Math.round(performance.now() - t0)} ms`);
       sync();
     } catch (e) { status("Erreur de lecture : " + e.message); }
