@@ -3,6 +3,7 @@
 // dans la mémoire du jeu et rien n'y est injecté.
 const { app, BrowserWindow, desktopCapturer, session, screen, ipcMain, globalShortcut, Menu } = require("electron");
 const path = require("path");
+const fs = require("fs");
 
 let coach = null, overlay = null, overlayOn = true;
 
@@ -28,13 +29,16 @@ function createWindows() {
   overlay = new BrowserWindow({
     x: d.bounds.x, y: d.bounds.y, width: d.bounds.width, height: d.bounds.height,
     transparent: true, frame: false, alwaysOnTop: true, skipTaskbar: true, focusable: false,
-    resizable: false, movable: false, hasShadow: false, fullscreenable: false,
+    resizable: false, movable: false, hasShadow: false, fullscreenable: false, enableLargerThanScreen: true,
     webPreferences: { preload: path.join(__dirname, "preload.js"), backgroundThrottling: false },
   });
   overlay.setIgnoreMouseEvents(true);             // les clics passent au jeu
   overlay.setAlwaysOnTop(true, "screen-saver");
   overlay.setContentProtection(true);             // le HUD n'est pas relu par la capture
   overlay.loadFile(path.join(__dirname, "overlay.html"));
+  // Windows rétrécit parfois la fenêtre à la zone sans la barre des tâches : on force tout l'écran
+  overlay.once("ready-to-show", () => overlay.setBounds(d.bounds));
+  overlay.webContents.once("did-finish-load", () => overlay.setBounds(d.bounds));
 }
 
 app.whenReady().then(() => {
@@ -78,7 +82,21 @@ app.whenReady().then(() => {
     shotMode = !shotMode;
     if (overlay) overlay.setContentProtection(!shotMode);
     if (coach) coach.webContents.executeJavaScript(`window.__coachPaused = ${shotMode}`).catch(() => {});
-    if (overlay) overlay.webContents.executeJavaScript(`document.getElementById("shot").style.display = "${shotMode ? "block" : "none"}"`).catch(() => {});
+    if (overlay) overlay.webContents.executeJavaScript(`(function(){const s=document.getElementById("shot");s.textContent="Mode capture : lecture en pause · Alt+P pour reprendre";s.style.display="${shotMode ? "block" : "none"}"})()`).catch(() => {});
+  });
+  // Alt+S : enregistre ce que voit l'appli dans Images\Coach TFT (pour régler la lecture)
+  globalShortcut.register("Alt+S", async () => {
+    if (!coach) return;
+    try {
+      const snap = await coach.webContents.executeJavaScript("window.__coachSnapshot && window.__coachSnapshot()");
+      if (!snap || !snap.png) return;
+      const dir = path.join(app.getPath("pictures"), "Coach TFT");
+      fs.mkdirSync(dir, { recursive: true });
+      const base = path.join(dir, "vue-" + new Date().toISOString().replace(/[:.]/g, "-"));
+      fs.writeFileSync(base + ".png", Buffer.from(snap.png.split(",")[1], "base64"));
+      fs.writeFileSync(base + ".json", snap.info);
+      if (overlay) overlay.webContents.executeJavaScript(`(function(){const s=document.getElementById("shot");s.textContent="Image enregistrée dans Images\\\\Coach TFT";s.style.display="block";setTimeout(()=>s.style.display="none",2500)})()`).catch(() => {});
+    } catch (e) { console.error(e); }
   });
   globalShortcut.register("Alt+C", () => {
     if (!coach) return;

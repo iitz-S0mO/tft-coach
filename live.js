@@ -174,6 +174,7 @@
     // 4) Banc et plateau : barres de vie vertes + couleur du petit cadre (bronze/argent/or/turquoise = 1/2/3/4★).
     const { bench, board } = findUnits(nameY);
     const items = readItems();
+    lastWords = words.map((w) => [w.text, Math.round(w.x0), Math.round(w.cy)]);
     return { shop, level, gold, bench, board, items };
   }
 
@@ -432,7 +433,13 @@
   // ---------- Qui est où : on suit chaque barre de vie du banc / plateau ----------
   // Un achat va sur la première case libre du banc ; une unité déplacée garde son nom ;
   // un clic sur une unité dans l'aperçu permet de corriger son nom.
-  let unitMap = [], pending = [], lastBought = [], unitsKey = "";
+  let unitMap = [], pending = [], lastBought = [], unitsKey = "", lastWords = [];
+  // Version bureau, Alt+S : enregistre l'image vue par l'appli + ce qu'elle a lu (pour corriger les réglages).
+  window.__coachSnapshot = () => ({
+    png: frame.width ? frame.toDataURL("image/png") : null,
+    info: JSON.stringify({ w: frame.width, h: frame.height, status: $("#livestatus").textContent, words: lastWords,
+      shop: last && last.shop.map((s) => s.name), gold: last && last.gold, level: last && last.level, slots: last && (last.items || []).map((i) => i.box.map(Math.round)) }),
+  });
   const ucenter = (b) => [b.box[0] + b.box[2] / 2, b.box[1]];
   function nameUnits(bought) {
     if (!last) return;
