@@ -19,7 +19,7 @@
     "productName": "Coach TFT",
     "files": ["main.js", "preload.js", "overlay.html", "overlay.js", "app/**/*"],
     "win": { "target": ["nsis", "portable"] },
-    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Coach-TFT-Setup-${version}.exe" },
-    "portable": { "artifactName": "Coach-TFT-portable-${version}.exe" }
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Coach-TFT-Setup.exe" },
+    "portable": { "artifactName": "Coach-TFT-portable.exe" }
   }
 }

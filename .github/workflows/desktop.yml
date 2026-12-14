@@ -2,7 +2,8 @@ name: Appli de bureau Windows
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
+    paths: ["desktop/**", "index.html", "app.js", "data.js", "live.js", ".github/workflows/desktop.yml"]
   workflow_dispatch:
 
 permissions:
@@ -28,11 +29,13 @@ jobs:
           name: coach-tft-windows
           path: desktop/dist/*.exe
       - name: Publier la version
-        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: desktop/dist/*.exe
-          name: Coach TFT ${{ github.ref_name }}
+          tag_name: v1.0.${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          name: Coach TFT v1.0.${{ github.run_number }}
           body: |
             Appli de bureau Windows du Coach TFT.
             - **Coach-TFT-Setup** : installeur (recommandé).

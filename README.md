@@ -12,4 +12,4 @@ Le bouton « Lire mon écran en direct » capture la fenêtre de TFT (capture d'
 
 Le dossier `desktop/` contient la version bureau (Electron) : la lecture démarre toute seule sur l'écran principal, sans fenêtre de choix, et un HUD transparent s'affiche par-dessus le jeu (clics traversants, invisible pour la capture). Raccourcis : **Alt+H** cacher/montrer le HUD, **Alt+C** revenir au coach. Le jeu doit être en « plein écran fenêtré ».
 
-L'installeur Windows est fabriqué par GitHub Actions (`.github/workflows/desktop.yml`) à chaque tag `v*` et publié dans les Releases. En local : `cd desktop && npm install && npm start`.
+L'installeur Windows est fabriqué par GitHub Actions (`.github/workflows/desktop.yml`) à chaque changement de l'appli et publié dans les Releases : [Coach-TFT-Setup.exe](https://github.com/iitz-S0mO/tft-coach/releases/latest/download/Coach-TFT-Setup.exe). En local : `cd desktop && npm install && npm start`.
