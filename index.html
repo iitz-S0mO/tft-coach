@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coach TFT · quelle compo jouer ?</title>
+<meta name="claude:search" content="Assistant pour Teamfight Tactics (TFT) : on saisit ses champions du plateau, du banc et de la boutique, ses objets, son niveau et son or, et la page classe les compos méta du set avec un score et des conseils d'achat et d'objets. Interface sombre avec des tuiles de champions colorées par coût, comme les outils de type tier list ou team builder.">
+<style>
+  :root{--bg:#0e1116;--panel:#171b22;--panel2:#1f2530;--line:#2b3340;--txt:#e7ecf3;--mut:#8a95a6;--acc:#e8b84a;--good:#3ecf8e;--bad:#ef5b5b;
+    --c1:#9aa3ad;--c2:#2bbf6a;--c3:#3a8dff;--c4:#b54cf0;--c5:#f0b429;--c7:#ff5d8f}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+  header{padding:14px 18px;border-bottom:1px solid var(--line);display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px}
+  header .sub{color:var(--mut);font-size:12px}
+  main{display:grid;grid-template-columns:minmax(340px,1fr) minmax(360px,1.15fr);gap:14px;padding:14px;max-width:1400px;margin:auto}
+  @media(max-width:900px){main{grid-template-columns:minmax(0,1fr);padding:8px}} section{min-width:0}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+  .card h2{margin:0 0 10px;font-size:15px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .card h2 small{color:var(--mut);font-weight:400;font-size:12px}
+  button{font:inherit;color:inherit;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+  button:hover{border-color:#4a5568}
+  button.on{background:var(--acc);color:#111;border-color:var(--acc);font-weight:600}
+  input,select{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .zones{display:flex;gap:6px;margin-bottom:8px}
+  .zones button{flex:1}
+  .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:6px;max-height:330px;overflow:auto;padding-right:4px;margin-top:8px}
+  .champ{position:relative;border-radius:8px;padding:6px 4px 5px;text-align:center;background:var(--panel2);border:2px solid var(--c1);cursor:pointer;user-select:none;font-size:11.5px;line-height:1.2}
+  .champ .ini{display:block;font-size:16px;font-weight:700;margin-bottom:2px}
+  .champ .cost{position:absolute;top:2px;right:4px;font-size:10px;color:var(--mut)}
+  .champ:hover{filter:brightness(1.2)}
+  .champ.owned::after{content:"✓";position:absolute;top:1px;left:4px;font-size:10px;color:var(--good)}
+  .k1{border-color:var(--c1)}.k2{border-color:var(--c2)}.k3{border-color:var(--c3)}.k4{border-color:var(--c4)}.k5{border-color:var(--c5)}.k7{border-color:var(--c7)}
+  .zonebox{min-height:46px;border:1px dashed var(--line);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+  .zonebox:empty::before{content:attr(data-empty);color:var(--mut);font-size:12px;padding:6px}
+  .chip{display:flex;align-items:center;gap:4px;background:var(--panel2);border:2px solid var(--c1);border-radius:8px;padding:3px 4px 3px 8px;font-size:12.5px}
+  .chip .stars{cursor:pointer;color:var(--acc);letter-spacing:-2px;padding:0 3px;font-size:13px}
+  .chip .x{cursor:pointer;color:var(--mut);padding:0 4px}
+  .chip .x:hover{color:var(--bad)}
+  .chip .mv{cursor:pointer;color:var(--mut);font-size:11px;padding:0 2px}
+  .lbl{font-size:12px;color:var(--mut);margin:2px 0}
+  .comps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+  .comp-item{display:flex;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:4px 6px 4px 8px;font-size:12.5px}
+  .comp-item .cnt{display:flex;align-items:center;gap:4px}
+  .comp-item button{padding:0 7px;border-radius:6px}
+  .comp-item b{min-width:14px;text-align:center}
+  .itemchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .ichip{background:#2a2414;border:1px solid #5b4a1c;border-radius:8px;padding:2px 8px;font-size:12px}
+  .ichip span{cursor:pointer;color:var(--mut);margin-left:6px}
+  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .stats label{font-size:12px;color:var(--mut);display:flex;flex-direction:column;gap:3px}
+  .traits{display:flex;flex-wrap:wrap;gap:6px}
+  .trait{font-size:12px;border-radius:7px;padding:3px 8px;background:var(--panel2);border:1px solid var(--line);color:var(--mut)}
+  .trait.act{color:#111;background:#c9a44a;border-color:#c9a44a;font-weight:600}
+  .trait.act.t2{background:#cfd6df;border-color:#cfd6df}
+  .trait.act.t3{background:#f0c75e}
+  .res{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:var(--panel2)}
+  .res.top{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+  .res-h{display:flex;align-items:center;gap:10px}
+  .rank{font-weight:800;font-size:18px;color:var(--acc);width:26px}
+  .tier{font-weight:800;border-radius:6px;padding:1px 7px;font-size:12px;color:#111}
+  .tS{background:#ff7a7a}.tA{background:#ffb35c}.tB{background:#ffe066}.tC{background:#9be38f}
+  .res-name{font-weight:700;font-size:15px;flex:1}
+  .score{font-weight:800;font-size:18px}
+  .bar{height:6px;border-radius:4px;background:#2b3340;margin:8px 0;overflow:hidden}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#e8b84a,#3ecf8e)}
+  .style{font-size:11.5px;color:var(--mut)}
+  .board{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
+  .bu{font-size:11.5px;border:2px solid var(--c1);border-radius:6px;padding:1px 6px;opacity:.55}
+  .bu.have{opacity:1;background:#1d3a2b}
+  .bu.shop{opacity:1;background:#3a331d;border-style:dashed}
+  .bu.carry{font-weight:700}
+  .why{margin:6px 0 0;padding-left:18px;font-size:13px}
+  .why li{margin:2px 0}
+  .why .g{color:var(--good)}.why .b{color:#ffb35c}
+  .shopadv{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+  @media(max-width:520px){.shopadv{grid-template-columns:repeat(2,1fr)}}
+  .sa{border-radius:9px;padding:7px;font-size:12px;background:var(--panel2);border:2px solid var(--c1)}
+  .sa b{display:block;font-size:13px}
+  .sa .v{margin-top:4px;font-weight:700}
+  .buy{color:var(--good)}.skip{color:var(--mut)}.maybe{color:#ffb35c}
+  .muted{color:var(--mut);font-size:12px}
+  details summary{cursor:pointer;color:var(--mut);font-size:12.5px;margin-top:4px}
+  footer{color:var(--mut);font-size:11.5px;text-align:center;padding:10px 20px 24px}
+  a{color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧭 Coach TFT</h1>
+  <span class="sub" id="setinfo"></span>
+  <span style="flex:1"></span>
+  <button id="reset">Nouvelle partie</button>
+</header>
+<main>
+  <section>
+    <div class="card">
+      <h2>1. Tes champions <small>clique pour ajouter</small></h2>
+      <div class="zones">
+        <button data-zone="board" class="on">➕ Plateau</button>
+        <button data-zone="bench">➕ Banc</button>
+        <button data-zone="shop">➕ Boutique</button>
+      </div>
+      <div class="row">
+        <input id="search" placeholder="Rechercher un champion ou un trait…" style="flex:1;min-width:160px">
+        <div class="row" id="costf"></div>
+      </div>
+      <div class="pool" id="pool"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ce que tu as <small>clique les ★ pour changer le niveau d'étoile</small></h2>
+      <div class="lbl">Plateau</div><div class="zonebox" id="z-board" data-empty="Aucun champion sur le plateau"></div>
+      <div class="lbl">Banc</div><div class="zonebox" id="z-bench" data-empty="Banc vide"></div>
+      <div class="lbl">Boutique (5 max)</div><div class="zonebox" id="z-shop" data-empty="Ajoute les 5 champions de ta boutique"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Tes objets</h2>
+      <div class="comps" id="comps"></div>
+      <div class="row" style="margin-top:8px">
+        <select id="fullitem" style="flex:1"><option value="">Ajouter un objet complet…</option></select>
+      </div>
+      <div class="itemchips" id="fullitems"></div>
+    </div>
+
+    <div class="card">
+      <h2>3. Ta partie</h2>
+      <div class="stats">
+        <label>Niveau<input type="number" id="level" min="1" max="10" value="4"></label>
+        <label>Or<input type="number" id="gold" min="0" max="200" value="10"></label>
+        <label>PV<input type="number" id="hp" min="1" max="100" value="100"></label>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="card">
+      <h2>Traits actifs sur ton plateau</h2>
+      <div class="traits" id="traits"></div>
+    </div>
+    <div class="card" id="shopcard">
+      <h2>Ta boutique : acheter ou pas ?</h2>
+      <div class="shopadv" id="shopadv"></div>
+    </div>
+    <div class="card">
+      <h2>Compos recommandées <small id="nbcomps"></small></h2>
+      <div id="results"></div>
+    </div>
+  </section>
+</main>
+<footer>Fait maison. Données <span id="foot"></span> (champions et traits : tft.ninja ; compos méta : bunnymuffins.lol / mobalytics). Le méta change à chaque patch : les compos sont à mettre à jour dans <code>data.js</code>.</footer>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
