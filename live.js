@@ -10,7 +10,10 @@
 
   // Une seule zone : le bas de l'écran (barre de boutique + niveau + or).
   // Les noms, l'or et le niveau y sont cherchés automatiquement, où qu'ils soient.
-  const DEFAULT = { hud: { x: 0, y: 0.72, w: 1, h: 0.28, label: "Barre du bas (boutique, or, niveau)" } };
+  const DEFAULT = {
+    hud: { x: 0, y: 0.72, w: 1, h: 0.28, label: "Barre du bas (boutique, or, niveau)" },
+    items: { x: 0.004, y: 0.2, w: 0.04, h: 0.5, label: "Objets (les 10 cases)" },
+  };
   const ZKEY = "tft-coach-zones-v2";
   let Z;
   try { Z = Object.assign(JSON.parse(JSON.stringify(DEFAULT)), JSON.parse(localStorage.getItem(ZKEY) || "{}")); } catch (e) { Z = JSON.parse(JSON.stringify(DEFAULT)); }
@@ -170,7 +173,62 @@
 
     // 4) Banc et plateau : barres de vie vertes + couleur du petit cadre (bronze/argent/or/turquoise = 1/2/3/4★).
     const { bench, board } = findUnits(nameY);
-    return { shop, level, gold, bench, board };
+    const items = readItems();
+    return { shop, level, gold, bench, board, items };
+  }
+
+  // ---------- Objets : 10 cases en colonne, reconnues par comparaison avec des modèles appris ----------
+  const TKEY = "tft-coach-itemtpl-v1";
+  let TPL = {};
+  try { TPL = Object.assign({}, window.TFT.itemTemplates || {}, JSON.parse(localStorage.getItem(TKEY) || "{}")); } catch (e) { TPL = Object.assign({}, window.TFT.itemTemplates || {}); }
+  const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(TPL)); } catch (e) {} };
+  const SIG = 6;
+  function itemSlots() {
+    const W = frame.width, H = frame.height, z = Z.items;
+    const cw = z.w * W, ch = (z.h * H) / 10, side = Math.min(cw, ch) * 0.72;
+    return Array.from({ length: 10 }, (_, i) => {
+      const cx = z.x * W + cw / 2, cy = z.y * H + ch * (i + 0.5);
+      return [cx - side / 2, cy - side / 2, side, side];
+    });
+  }
+  // empreinte : 10×10 couleurs moyennes de l'intérieur de la case
+  const sc = document.createElement("canvas"); sc.width = sc.height = SIG;
+  const sctx = sc.getContext("2d", { willReadFrequently: true });
+  function signature(b, dx = 0, dy = 0) {
+    sctx.imageSmoothingQuality = "high";
+    sctx.drawImage(frame, b[0] + b[2] * (0.12 + dx), b[1] + b[3] * (0.12 + dy), b[2] * 0.76, b[3] * 0.76, 0, 0, SIG, SIG);
+    const d = sctx.getImageData(0, 0, SIG, SIG).data, out = [];
+    for (let i = 0; i < d.length; i += 4) out.push(d[i], d[i + 1], d[i + 2]);
+    return out;
+  }
+  function readItems() {
+    return itemSlots().map((box) => {
+      const sig = signature(box);
+      let lum = 0; for (let i = 0; i < sig.length; i += 3) lum += sig[i] * 0.3 + sig[i + 1] * 0.59 + sig[i + 2] * 0.11;
+      lum /= sig.length / 3;
+      if (lum < 35) return { box, sig, empty: true };
+      // on essaie de petits décalages pour tolérer une case un peu mal cadrée
+      const tries = [];
+      const SH = [-0.2, -0.1, 0, 0.1, 0.2];
+      for (const dx of SH) for (const dy of SH) tries.push(dx || dy ? signature(box, dx, dy) : sig);
+      let best = { name: null, d: 1e9 };
+      Object.entries(TPL).forEach(([name, list]) => list.forEach((t) => {
+        if (t.length !== sig.length) return;
+        tries.forEach((q) => {
+          let d = 0; for (let i = 0; i < t.length; i++) d += Math.abs(t[i] - q[i]);
+          d /= t.length; if (d < best.d) best = { name, d };
+        });
+      }));
+      return { box, sig, name: best.d < 45 ? best.name : null, sure: best.d < 28, d: best.d };
+    });
+  }
+  function teach(i, name) {
+    const it = last && last.items && last.items[i];
+    if (!it || !name) return;
+    (TPL[name] = TPL[name] || []).push(it.sig);
+    if (TPL[name].length > 4) TPL[name].shift();
+    saveT();
+    tick();
   }
 
   function starOf([r, g, b]) {
@@ -251,6 +309,13 @@
     if (last.gold) box(last.gold.box, last.gold.v == null ? COL.bad : COL.ok, last.gold.v == null ? "Or ?" : "Or " + last.gold.v);
     last.bench.forEach((b) => box(b.box, b.star ? COL.ok : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
     last.board.forEach((b) => box(b.box, b.star ? "#7cf3ff" : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
+    (last.items || []).forEach((it) => {
+      if (it.empty) return;
+      const nm = it.name ? (window.TFTApp.itemLabel(it.name) || it.name) : "? clique pour m'apprendre";
+      const col = !it.name ? COL.bad : it.sure ? COL.ok : COL.unsure;
+      box(it.box, col);
+      label(it.box[2] * sx + it.box[0] * sx + 6, (it.box[1] + it.box[3] * 0.5) * sy + 8, it.name && !it.sure ? nm + " ?" : nm, col);
+    });
   }
 
   // ---------- Boucle ----------
@@ -285,7 +350,7 @@
     if (!$("#autosync").checked || !last) return;
     const shop = last.shop.map((s) => s.name);
     const gold = last.gold?.v ?? null, level = last.level?.v ?? null;
-    const key = shop.join(",") + "|" + gold + "|" + level;
+    const key = shop.join(",") + "|" + gold + "|" + level + "|" + (last.items || []).map((it) => it.name || (it.empty ? "" : "?")).join(",");
     stable = key === prevKey ? stable + 1 : 0;
     prevKey = key;
     if (!(stable === 1 || still)) return;
@@ -296,7 +361,9 @@
       const cost = gone.reduce((a, n) => a + window.TFTApp.cost(n), 0);
       if (gone.length && gone.length < prevApplied.shop.length && cost === prevApplied.gold - gold) bought = gone;
     }
-    window.TFTApp.apply({ shop, gold, level, bought, benchStars: last.bench.map((b) => b.star) });
+    const items = (last.items || []).filter((it) => it.name).map((it) => it.name);
+    const readItemsOk = items.length > 0 && (last.items || []).every((it) => it.empty || it.name);
+    window.TFTApp.apply({ shop, gold, level, bought, items: readItemsOk ? items : null });
     prevApplied = { shop, gold };
   }
 
@@ -339,6 +406,23 @@
   };
   $("#calibreset").onclick = () => { Z = JSON.parse(JSON.stringify(DEFAULT)); saveZ(); draw(); };
 
+  // Clic sur une case d'objet : choisir son nom pour que l'appli le reconnaisse ensuite.
+  const pick = $("#itempick");
+  function askItem(e) {
+    if (!last || !last.items) return;
+    const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * frame.width, y = (e.clientY - r.top) / r.height * frame.height;
+    const i = last.items.findIndex((it) => !it.empty && x >= it.box[0] && x <= it.box[0] + it.box[2] && y >= it.box[1] && y <= it.box[1] + it.box[3]);
+    if (i < 0) return;
+    pick.dataset.i = i;
+    pick.style.left = Math.min(r.width - 220, (e.clientX - r.left) + 10) + "px";
+    pick.style.top = (cv.offsetTop + (e.clientY - r.top)) + "px";
+    pick.hidden = false; pick.value = ""; pick.focus();
+  }
+  cv.addEventListener("click", (e) => { if (!calib) askItem(e); });
+  pick.onchange = () => { teach(+pick.dataset.i, pick.value); pick.hidden = true; };
+  pick.onblur = () => setTimeout(() => (pick.hidden = true), 150);
+  $("#itemreset").onclick = () => { TPL = Object.assign({}, window.TFT.itemTemplates || {}); try { localStorage.removeItem(TKEY); } catch (e) {} tick(); };
+
   // Déplacer / redimensionner la zone en mode réglage.
   let drag = null;
   const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }; };
@@ -355,7 +439,7 @@
     if (!drag) return;
     const p = pos(e), z = Z[drag.k], dx = p.x - drag.p.x, dy = p.y - drag.p.y;
     if (drag.mode === "move") { z.x = Math.min(1 - z.w, Math.max(0, drag.z0.x + dx)); z.y = Math.min(1 - z.h, Math.max(0, drag.z0.y + dy)); }
-    else { z.w = Math.max(0.05, Math.min(1 - z.x, drag.z0.w + dx)); z.h = Math.max(0.05, Math.min(1 - z.y, drag.z0.h + dy)); }
+    else { z.w = Math.max(0.01, Math.min(1 - z.x, drag.z0.w + dx)); z.h = Math.max(0.03, Math.min(1 - z.y, drag.z0.h + dy)); }
     draw();
   });
   cv.addEventListener("pointerup", () => { if (drag) { drag = null; saveZ(); } });

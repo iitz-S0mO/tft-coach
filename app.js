@@ -443,7 +443,13 @@
   window.TFTApp = {
     names: T.units.map((u) => u[0]),
     cost: (n) => (U[n] ? U[n].cost : 0),
-    apply({ shop, gold, level, bought }) {
+    itemLabel: (k) => COMP_NAME[k] || (T.recipes[k] ? k : null),
+    itemChoices: () => T.components.concat(Object.keys(T.recipes).sort().map((n) => [n, n])),
+    apply({ shop, gold, level, bought, items }) {
+      if (items) {
+        S.comps = {}; S.items = [];
+        items.forEach((k) => { if (COMP_NAME[k]) S.comps[k] = (S.comps[k] || 0) + 1; else if (T.recipes[k]) S.items.push(k); });
+      }
       (bought || []).forEach((n) => { if (U[n]) { S.units.push({ id: ++uid, name: n, star: 1, zone: "bench" }); combine(n); } });
       if (shop) {
         S.units = S.units.filter((u) => u.zone !== "shop");

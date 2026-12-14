@@ -164,9 +164,10 @@
         <label class="muted"><input type="checkbox" id="autosync" checked> Mettre à jour automatiquement</label>
       </div>
       <div id="livewrap" hidden>
-        <canvas id="hud"></canvas>
+        <div style="position:relative"><canvas id="hud"></canvas><select id="itempick" hidden style="position:absolute;z-index:5;width:210px"></select></div>
         <div class="legend"><span style="--c:#ff9f1c">zone lue</span><span style="--c:#ffd60a">compris</span><span style="--c:#ff9f1c;--s:solid">pas sûr</span><span style="--c:#ff4d4d">pas compris</span><span style="--c:#7cf3ff;--s:solid">unité sur le plateau</span></div>
-        <p id="calibhelp" class="muted" hidden>Le cadre orange doit couvrir le bas de ton écran : la barre de boutique avec ton niveau et ton or. Les noms y sont trouvés automatiquement. Glisse-le, ou redimensionne-le avec le petit carré en bas à droite. <button id="calibreset">Remettre par défaut</button></p>
+        <p id="calibhelp" class="muted" hidden>Le grand cadre orange doit couvrir le bas de ton écran (boutique, niveau, or). Le cadre « Objets » doit couvrir exactement les 10 cases d'objets à gauche, de la première à la dernière. Glisse-le, ou redimensionne-le avec le petit carré en bas à droite. <button id="calibreset">Remettre par défaut</button></p>
+        <p class="muted" style="margin:6px 0 0">Objets : clique sur une case encadrée en rouge pour dire à l'appli quel objet c'est. Elle le reconnaîtra ensuite toute seule. <button id="itemreset">Oublier les objets appris</button></p>
       </div>
       <div class="muted" id="livestatus">Choisis la fenêtre de TFT (mode « plein écran fenêtré »). Seule l'image est lue, rien n'est touché dans le jeu.</div>
     </div>
@@ -197,6 +198,9 @@
 <script src="data.js"></script>
 <script src="app.js"></script>
 <script src="vendor/tesseract.min.js"></script>
+<script>
+  (function () { const s = document.getElementById("itempick"); s.innerHTML = '<option value="">Quel objet est-ce ?</option>' + window.TFTApp.itemChoices().map(([k, n]) => `<option value="${k}">${n}</option>`).join(""); })();
+</script>
 <script src="live.js"></script>
 </body>
 </html>
