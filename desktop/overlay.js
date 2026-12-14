@@ -24,11 +24,16 @@ function draw(h) {
   const a = h.advice || {};
   const sell = new Set(a.sell || []), put = new Set(a.put || []), out = new Set(a.out || []), buy = new Set(a.buy || []);
   // Boutique : vert = à acheter
-  (h.shop || []).forEach((s) => { if (buy.has(s.name)) box(s.box, "#2ee66b", "ACHETER " + s.name); });
+  (h.shop || []).forEach((s) => {
+    if (buy.has(s.name)) box(s.box, "#2ee66b", "ACHETER " + s.name);
+    else if (s.nameBox) { // simplement lu : petit cadre jaune sur le nom
+      const b = s.nameBox; ctx.strokeStyle = "rgba(255,214,10,.85)"; ctx.lineWidth = 1.5; ctx.strokeRect(b[0] * sx - 2, b[1] * sy - 2, b[2] * sx + 4, b[3] * sy + 4);
+    }
+  });
   // Unités : rouge = à vendre, bleu = à poser sur le plateau, orange = à remettre sur le banc
   const units = [...(h.bench || []).map((u) => ({ ...u, zone: "bench" })), ...(h.board || []).map((u) => ({ ...u, zone: "board" }))];
   units.forEach((u) => {
-    if (!u.name) { box(u.box, "rgba(160,170,185,.8)", "?"); return; }
+    if (!u.name) return; // unité pas encore nommée : on n'encombre pas l'écran
     if (u.zone === "bench" && sell.has(u.name)) box(u.box, "#ff3b3b", "VENDRE " + u.name);
     else if (u.zone === "bench" && put.has(u.name)) box(u.box, "#3d8bff", "POSER " + u.name);
     else if (u.zone === "board" && out.has(u.name)) box(u.box, "#ff9f1c", "AU BANC " + u.name);
@@ -53,7 +58,8 @@ function draw(h) {
     (a.craft && a.craft.length ? `<div>Objets : ${a.craft.map(esc).join(" · ")}</div>` : "") +
     (a.place ? `<div class="m">${esc(a.place)}</div>` : "") +
     `<div class="m"><span style="color:#2ee66b">■</span> acheter · <span style="color:#ff3b3b">■</span> vendre · <span style="color:#3d8bff">■</span> poser · même couleur = fusionner / donner</div>` +
-    `<div class="m">« ? » : clique dessus dans le coach (Alt+C) pour le nommer · Alt+H : cacher le HUD</div>` : "";
+    (units.some((u) => !u.name) ? `<div class="m">${units.filter((u) => !u.name).length} unité(s) pas encore reconnue(s) : nomme-les dans le coach (Alt+C)</div>` : "") +
+    `<div class="m">Alt+H : cacher le HUD · Alt+P : mode capture d'écran</div>` : "";
 }
 
 window.desktop.onHud((h) => { lastAt = Date.now(); draw(h); });

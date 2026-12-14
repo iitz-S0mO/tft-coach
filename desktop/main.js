@@ -71,6 +71,15 @@ app.whenReady().then(() => {
     if (!overlay) return;
     if (overlayOn) overlay.showInactive(); else overlay.hide();
   });
+  // Alt+P : mode capture d'écran. Le HUD devient visible sur tes captures, et la lecture se met
+  // en pause pendant ce temps (sinon l'appli relirait ses propres cadres).
+  let shotMode = false;
+  globalShortcut.register("Alt+P", () => {
+    shotMode = !shotMode;
+    if (overlay) overlay.setContentProtection(!shotMode);
+    if (coach) coach.webContents.executeJavaScript(`window.__coachPaused = ${shotMode}`).catch(() => {});
+    if (overlay) overlay.webContents.executeJavaScript(`document.getElementById("shot").style.display = "${shotMode ? "block" : "none"}"`).catch(() => {});
+  });
   globalShortcut.register("Alt+C", () => {
     if (!coach) return;
     if (coach.isMinimized()) coach.restore();

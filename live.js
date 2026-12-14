@@ -385,6 +385,7 @@
     return true;
   }
   async function tick() {
+    if (window.__coachPaused) return; // mode capture d'écran (version bureau)
     if (busy || calib) { if (!busy) grab(); draw(); return; }
     if (!grab()) return;
     draw();
@@ -473,7 +474,7 @@
         // cadre sur toute la carte de la boutique (le nom est en bas à gauche de la carte)
         const xs = last.shop.map((q) => q.x0), gaps = xs.slice(1).map((x, i) => x - xs[i]).filter((g) => g > 0);
         const pitch = gaps.length ? Math.min(...gaps) : frame.width * 0.165, h = s.y1 - s.y0;
-        return { box: r([s.x0 - 0.5 * h, s.y0 - 8.3 * h, pitch * 0.95, 9.6 * h]), name: s.name, sure: s.score >= 0.85, buy: adv.buy.includes(s.name) };
+        return { box: r([s.x0 - 0.5 * h, s.y0 - 8.3 * h, pitch * 0.95, 9.6 * h]), nameBox: r([s.x0, s.y0, s.x1 - s.x0, h]), name: s.name, sure: s.score >= 0.85, buy: adv.buy.includes(s.name) };
       }),
       level: last.level ? { v: last.level.v, box: r(last.level.box) } : null,
       gold: last.gold ? { v: last.gold.v, box: r(last.gold.box) } : null,
