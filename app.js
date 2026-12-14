@@ -335,14 +335,24 @@
     const comp = top.comp, carries = comp.carries.map((x) => x[0]), tanks = comp.tanks.map((x) => x[0]);
     const N = Math.max(1, Math.min(10, S.level || 1));
     const tc = traitCounts(owned.map((u) => u.name));
-    const val = (u) => {
-      const n = u.name, c = U[n].cost;
-      let v = c * 2 + u.star * 6;
-      if (carries.includes(n)) v += 30; else if (tanks.includes(n)) v += 22; else if (comp.board.includes(n)) v += 12;
-      U[n].traits.forEach((t) => { if (T.traits[t] && tc[t] >= 2) v += 3; });
-      return v;
-    };
-    const chosen = owned.slice().sort((a, b) => val(b) - val(a)).slice(0, N);
+    // Début de partie : on joue les unités les plus fortes et les traits actifs maintenant.
+    // Plus le niveau monte, plus la compo visée compte.
+    const early = N <= 5;
+    const wComp = Math.max(0.15, Math.min(1, (N - 3) / 4));
+    const power = (u) => U[u.name].cost * (u.star === 3 ? 4.5 : u.star === 2 ? 2.2 : 1) * 10;
+    const compBonus = (n) => carries.includes(n) ? 30 : tanks.includes(n) ? 22 : comp.board.includes(n) ? 12 : 0;
+    const chosen = [];
+    const pool = owned.slice();
+    while (chosen.length < N && pool.length) {
+      const cur = traitCounts(chosen.map((u) => u.name));
+      let bi = 0, bv = -1e9;
+      pool.forEach((u, i) => {
+        let v = power(u) + wComp * compBonus(u.name);
+        U[u.name].traits.forEach((t) => { const bp = T.traits[t]; if (bp && bp.includes((cur[t] || 0) + 1)) v += 9; else if (bp && (cur[t] || 0) + 1 < bp[0]) v += 2; });
+        if (v > bv) { bv = v; bi = i; }
+      });
+      chosen.push(pool.splice(bi, 1)[0]);
+    }
     const role = (n) => carries.includes(n) ? "carry" : tanks.includes(n) ? "tank"
       : U[n].traits.some((t) => FRONT.includes(t)) && !U[n].traits.some((t) => BACK.includes(t)) ? "tank"
       : U[n].traits.some((t) => BACK.includes(t)) ? "back" : "tank";
@@ -356,6 +366,10 @@
     const rows = grid.map((r, i) => `<div class="hexrow${i % 2 ? " odd" : ""}">${r.map(cell).join("")}</div>`).join("");
     // conseils
     const tips = [];
+    if (early) {
+      const off = chosen.filter((u) => !comp.board.includes(u.name)).map((u) => u.name);
+      tips.push(`Début de partie : joue tes unités les plus fortes et les traits que tu peux activer maintenant, même hors compo${off.length ? " (" + off.map(esc).join(", ") + ")" : ""}. Ça te fait garder des PV et de l'or ; tu choisiras ta compo vers le niveau 6-7 selon ce qui tombe.`);
+    }
     const onBoard = new Set(S.units.filter((u) => u.zone === "board").map((u) => u.name));
     const put = chosen.filter((u) => !onBoard.has(u.name)).map((u) => u.name);
     const out = [...onBoard].filter((n) => !chosen.some((u) => u.name === n));
@@ -363,14 +377,14 @@
     if (out.length) tips.push(`Remets sur le banc : ${out.map(esc).join(", ")}.`);
     const c0 = back.find((u) => role(u.name) === "carry") || back[0];
     if (c0) tips.push(`<b>${esc(c0.name)}</b> dans le coin arrière : c'est ta carry, loin des assassins et protégée par la ligne avant.`);
-    if (front.length) tips.push(`Devant : ${front.map((u) => esc(u.name)).join(", ")} encaissent les coups${front.length > 1 ? ", côte à côte au centre" : ""}.`);
+    if (front.length) tips.push(`Devant : ${front.map((u) => esc(u.name)).join(", ")} ${front.length > 1 ? "encaissent les coups, côte à côte au centre" : "encaisse les coups"}.`);
     const act = traitCounts(chosen.map((u) => u.name));
     const actives = Object.entries(act).filter(([t, n]) => T.traits[t] && n >= T.traits[t][0]).map(([t, n]) => `${tfr(t)} ${n}`);
     const near = Object.entries(act).filter(([t, n]) => T.traits[t] && T.traits[t].find((b) => b > n) === n + 1)
       .map(([t]) => { const add = owned.find((u) => !chosen.includes(u) && U[u.name].traits.includes(t)); return add ? `${esc(add.name)} activerait ${tfr(t)} ${act[t] + 1}` : null; }).filter(Boolean);
     if (actives.length) tips.push(`Traits actifs avec ce placement : ${actives.join(", ")}.`);
     if (near.length) tips.push(`À un champion près : ${near.slice(0, 2).join(" ; ")} (en échange d'une unité plus faible).`);
-    box.innerHTML = `<div class="muted" style="margin-bottom:6px">Niveau ${N} : ${N} champion${N > 1 ? "s" : ""} sur le plateau · pour viser « ${esc(comp.name)} »</div>
+    box.innerHTML = `<div class="muted" style="margin-bottom:6px">Niveau ${N} : ${N} champion${N > 1 ? "s" : ""} sur le plateau · ${early ? "plateau le plus fort maintenant, direction possible" : "pour viser"} « ${esc(comp.name)} »</div>
       <div class="hexes"><div class="side">Vers l'ennemi ↑</div>${rows}</div><ul class="why">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
   }
 
@@ -443,6 +457,7 @@
   window.TFTApp = {
     names: T.units.map((u) => u[0]),
     cost: (n) => (U[n] ? U[n].cost : 0),
+    itemShort: (k) => ({ BF: "Épée", BOW: "Arc", ROD: "Baguette", TEAR: "Larme", VEST: "Cotte", CLOAK: "Cape", BELT: "Ceinture", GLOVE: "Gants", SPAT: "Spatule" })[k] || k.replace(/'s\b.*$/, "").split(" ")[0],
     itemLabel: (k) => COMP_NAME[k] || (T.recipes[k] ? k : null),
     itemChoices: () => T.components.concat(Object.keys(T.recipes).sort().map((n) => [n, n])),
     apply({ shop, gold, level, bought, items }) {

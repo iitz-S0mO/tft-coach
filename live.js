@@ -183,9 +183,62 @@
   try { TPL = Object.assign({}, window.TFT.itemTemplates || {}, JSON.parse(localStorage.getItem(TKEY) || "{}")); } catch (e) { TPL = Object.assign({}, window.TFT.itemTemplates || {}); }
   const saveT = () => { try { localStorage.setItem(TKEY, JSON.stringify(TPL)); } catch (e) {} };
   const SIG = 6;
+  // Repère tout seul la colonne des 10 cases d'objets à gauche : on cherche deux longues lignes
+  // verticales (bords des cases) puis une suite régulière de bords horizontaux.
+  let autoSlots = null, autoAt = 0;
+  function detectItemColumn() {
+    const W = frame.width, H = frame.height;
+    const rw = Math.max(20, Math.round(W * 0.09)), y0r = Math.round(H * 0.04), rh = Math.round(H * 0.9);
+    const d = fctx.getImageData(0, y0r, rw, rh).data;
+    const L = new Float32Array(rw * rh);
+    for (let i = 0; i < L.length; i++) L[i] = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11;
+    const V = new Float32Array(rw);
+    for (let y = 0; y < rh; y++) for (let x = 1; x < rw; x++) V[x] += Math.abs(L[y * rw + x] - L[y * rw + x - 1]);
+    const sm = (A) => A.map((_, i) => (A[i - 1] || 0) + A[i] + (A[i + 1] || 0));
+    const Vs = sm(V);
+    const dMin = Math.max(8, Math.round(W * 0.009)), dMax = Math.round(W * 0.05);
+    const cands = [];
+    for (let xl = 1; xl < rw - dMin; xl++) for (let w = dMin; w <= dMax && xl + w < rw; w++) cands.push({ s: Math.min(Vs[xl], Vs[xl + w]), xl, w });
+    cands.sort((p, q) => q.s - p.s);
+    // on teste les meilleures paires de bords verticaux et on garde celle qui donne la suite de cases la plus nette
+    let win = null;
+    cands.slice(0, 40).forEach(({ xl, w }) => {
+      const Hh = new Float32Array(rh);
+      for (let y = 1; y < rh; y++) { let a = 0; for (let x = xl; x <= xl + w; x++) a += Math.abs(L[y * rw + x] - L[(y - 1) * rw + x]); Hh[y] = a; }
+      const Hs = sm(Hh);
+      const mean = Hs.reduce((p, q) => p + q, 0) / rh || 1;
+      // bords verticaux gauche/droite ligne par ligne (cumulés) pour vérifier chaque case
+      const cum = (x) => { const c = new Float32Array(rh + 1); for (let y = 0; y < rh; y++) { let e = 0; for (let dx = -1; dx <= 1; dx++) { const xx = Math.min(rw - 1, Math.max(1, x + dx)); e = Math.max(e, Math.abs(L[y * rw + xx] - L[y * rw + xx - 1])); } c[y + 1] = c[y] + e; } return c; };
+      const cl = cum(xl), cr = cum(xl + w);
+      const vmean = (cl[rh] + cr[rh]) / (2 * rh) || 1;
+      for (let P = Math.round(w * 1.05); P <= Math.round(w * 1.45); P++) {
+        for (let y = 0; y + 9 * P + w < rh; y++) {
+          let sc = 0;
+          for (let k = 0; k < 10; k++) {
+            const t = y + k * P, vb = Math.min(cl[t + w] - cl[t], cr[t + w] - cr[t]) / (w * vmean);
+            sc += Math.min(Hs[t], Hs[t + w]) / mean * Math.min(1.5, vb);
+          }
+          sc /= 10;
+          if (!win || sc > win.sc) win = { sc, xl, w, y, P };
+        }
+      }
+    });
+    if (!win || win.sc < 2) return null;
+    const { xl, w } = win, bp = win;
+    return Array.from({ length: 10 }, (_, k) => [xl, y0r + bp.y + k * bp.P, w, w]);
+  }
   function itemSlots() {
-    const W = frame.width, H = frame.height, z = Z.items;
-    const cw = z.w * W, ch = (z.h * H) / 10, side = Math.min(cw, ch) * 0.72;
+    const W = frame.width, H = frame.height;
+    if ($("#itemauto").checked) {
+      if (!autoSlots || Date.now() - autoAt > 5000 || autoSlots.W !== W) {
+        const r = detectItemColumn();
+        if (r) { autoSlots = r; autoSlots.W = W; }
+        autoAt = Date.now();
+      }
+      if (autoSlots) return autoSlots;
+    }
+    const z = Z.items;
+    const cw = z.w * W, ch = (z.h * H) / 10, side = Math.min(cw, ch) * 0.82;
     return Array.from({ length: 10 }, (_, i) => {
       const cx = z.x * W + cw / 2, cy = z.y * H + ch * (i + 0.5);
       return [cx - side / 2, cy - side / 2, side, side];
@@ -300,9 +353,9 @@
       ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.strokeRect(x, y, w, h);
       if (text) label(x, y, text, col);
     };
-    const z = Z.hud;
-    ctx.setLineDash([6, 4]); ctx.strokeStyle = COL.zone; ctx.lineWidth = 2; ctx.strokeRect(z.x * W, z.y * H, z.w * W, z.h * H); ctx.setLineDash([]);
-    if (calib) { ctx.fillStyle = COL.zone; ctx.fillRect((z.x + z.w) * W - 10, (z.y + z.h) * H - 10, 10, 10); label(z.x * W + 4, z.y * H + 18, z.label, COL.zone); return; }
+    const zs = calib ? Object.values(Z) : [Z.hud];
+    zs.forEach((z) => { ctx.setLineDash([6, 4]); ctx.strokeStyle = COL.zone; ctx.lineWidth = 2; ctx.strokeRect(z.x * W, z.y * H, z.w * W, z.h * H); ctx.setLineDash([]); });
+    if (calib) { zs.forEach((z) => { ctx.fillStyle = COL.zone; ctx.fillRect((z.x + z.w) * W - 10, (z.y + z.h) * H - 10, 10, 10); label(z.x * W + 4, z.y * H + 18, z.label, COL.zone); }); return; }
     if (!last) return;
     last.shop.forEach((s) => box([s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0], s.score >= 0.85 ? COL.ok : COL.unsure, s.score >= 0.85 ? s.name : s.name + " ?"));
     if (last.level) box(last.level.box, COL.ok, "Niv. " + last.level.v);
@@ -311,10 +364,12 @@
     last.board.forEach((b) => box(b.box, b.star ? "#7cf3ff" : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
     (last.items || []).forEach((it) => {
       if (it.empty) return;
-      const nm = it.name ? (window.TFTApp.itemLabel(it.name) || it.name) : "? clique pour m'apprendre";
+      const nm = it.name ? window.TFTApp.itemShort(it.name) : "?";
       const col = !it.name ? COL.bad : it.sure ? COL.ok : COL.unsure;
       box(it.box, col);
-      label(it.box[2] * sx + it.box[0] * sx + 6, (it.box[1] + it.box[3] * 0.5) * sy + 8, it.name && !it.sure ? nm + " ?" : nm, col);
+      ctx.font = "600 10px system-ui,sans-serif";
+      const t = it.name && !it.sure ? nm + "?" : nm, tw = ctx.measureText(t).width + 6, lx = (it.box[0] + it.box[2]) * sx + 4, ly = (it.box[1] + it.box[3] * 0.5) * sy - 6;
+      ctx.fillStyle = col; ctx.fillRect(lx, ly, tw, 12); ctx.fillStyle = "#111"; ctx.fillText(t, lx + 3, ly + 10);
     });
   }
 
@@ -393,7 +448,7 @@
   $("#shotfile").onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
     const img = new Image();
-    img.onload = () => { if (live) stop(); still = img; last = null; prevKey = ""; stable = 0; prevApplied = null; $("#livewrap").hidden = false; grab(); draw(); clearInterval(timer); tick(); };
+    img.onload = () => { if (live) stop(); autoSlots = null; still = img; last = null; prevKey = ""; stable = 0; prevApplied = null; $("#livewrap").hidden = false; grab(); draw(); clearInterval(timer); tick(); };
     img.src = URL.createObjectURL(f);
     e.target.value = "";
   };
