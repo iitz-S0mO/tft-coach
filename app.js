@@ -320,6 +320,7 @@
     }).join("") + (res.length > 6 ? `<details><summary>Voir les ${res.length - 6} autres compos</summary>${res.slice(6).map((r) => `<div class="muted">${Math.round(r.total * 100)}% · <span class="tier t${r.comp.tier}">${r.comp.tier}</span> ${esc(r.comp.name)}</div>`).join("")}</details>` : "");
     renderShopAdvice(res, inv);
     renderPlacement(res[0]);
+    renderGamePlan(res, inv);
     renderItemPlan(res[0]);
   }
 
@@ -386,6 +387,35 @@
     if (near.length) tips.push(`À un champion près : ${near.slice(0, 2).join(" ; ")} (en échange d'une unité plus faible).`);
     box.innerHTML = `<div class="muted" style="margin-bottom:6px">Niveau ${N} : ${N} champion${N > 1 ? "s" : ""} sur le plateau · ${early ? "plateau le plus fort maintenant, direction possible" : "pour viser"} « ${esc(comp.name)} »</div>
       <div class="hexes"><div class="side">Vers l'ennemi ↑</div>${rows}</div><ul class="why">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+  }
+
+  // ---------- Plan de partie : maintenant / milieu / fin ----------
+  const ROLL = {
+    reroll1: "Reste niveau 5 et relance doucement au-dessus de 50 or jusqu'aux 3★.",
+    reroll2: "Monte niveau 6 vers 3-1 et relance au-dessus de 50 or jusqu'aux 3★.",
+    reroll3: "Monte niveau 7 vers 3-5 et relance au-dessus de 50 or pour les 3★.",
+    fast8: "Garde ton économie (50 or), monte niveau 8 vers 4-1 et relance pour les 4 coûts.",
+  };
+  function renderGamePlan(res, inv) {
+    const box = $("#gameplan");
+    const top = res[0], alt = res[1], c = top.comp;
+    const ownedN = new Set(S.units.filter((u) => u.zone !== "shop").map((u) => u.name));
+    const L = S.level || 1;
+    const has = (n) => ownedN.has(n) ? `<b>${esc(n)}</b>` : esc(n);
+    const rc = c.style.startsWith("reroll") ? +c.style.slice(-1) : 0;
+    // milieu de partie : unités du plateau final qu'on peut déjà jouer (coût ≤ 3, ou déjà possédées)
+    const mid = c.board.filter((n) => ownedN.has(n) || U[n].cost <= (rc ? 3 : 3)).slice(0, rc ? rc + 4 : 7);
+    const midLvl = rc ? rc + 4 : 7;
+    const keep = [...ownedN].filter((n) => c.board.includes(n) || (alt && alt.comp.board.includes(n)));
+    const sell = [...ownedN].filter((n) => (L >= 6 || U[n].cost <= 2) && !res.slice(0, 3).some((r) => r.comp.board.includes(n)) && !S.units.some((u) => u.name === n && u.zone === "board"));
+    const phase = (t, lvl, now, body) => `<div class="phase${now ? " now" : ""}"><div class="ph">${t}<small>${lvl}</small></div>${body}</div>`;
+    const pct = Math.round(top.unitScore * 100);
+    box.innerHTML = `<div class="phases">
+      ${phase("Maintenant", "niveau " + L, L <= 5, `<div>Joue ton plateau le plus fort (voir « Placement conseillé »).</div>${keep.length ? `<div class="muted">À garder pour la suite : ${keep.map(esc).join(", ")}</div>` : ""}${sell.length ? `<div class="muted">Revendable quand le banc est plein : ${sell.map(esc).join(", ")}</div>` : ""}`)}
+      ${phase("Milieu de partie", "niveau " + midLvl, L > 5 && L < 8, `<div>Transition vers <b>${esc(c.name)}</b> : ${mid.map(has).join(", ")}.</div><div class="muted">${ROLL[c.style]}</div>`)}
+      ${phase("Fin de partie", rc ? "niveau " + (rc + 5) + "+" : "niveau 8-9", L >= 8, `<div>${c.board.map(has).join(", ")}</div><div class="muted">Carry : ${c.carries.map((x) => esc(x[0])).join(" et ")} · tank : ${c.tanks.map((x) => esc(x[0])).join(", ")}</div>`)}
+    </div>
+    <div class="muted" style="margin-top:8px">Tu as ${pct}% de cette compo. ${alt ? `Plan B si elle est prise par d'autres joueurs ou si ça ne tombe pas : <b>${esc(alt.comp.name)}</b> (${Math.round(alt.total * 100)}%).` : ""} En gras : ce que tu as déjà.</div>`;
   }
 
   // ---------- Plan d'objets ----------

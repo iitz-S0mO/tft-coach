@@ -50,6 +50,13 @@
   .hex.k1,.hex.k2,.hex.k3,.hex.k4,.hex.k5,.hex.k7{color:#111;font-weight:700}
   .hex.k1{background:var(--c1)}.hex.k2{background:var(--c2)}.hex.k3{background:var(--c3)}.hex.k4{background:var(--c4)}.hex.k5{background:var(--c5)}.hex.k7{background:var(--c7)}
   .hex i{font-style:normal;color:#5a3d00;font-size:10px}
+  .phases{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  @media(max-width:620px){.phases{grid-template-columns:minmax(0,1fr)}}
+  .phase{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px}
+  .phase.now{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+  .phase .ph{font-weight:700;margin-bottom:4px;display:flex;justify-content:space-between;gap:6px}
+  .phase .ph small{color:var(--mut);font-weight:400}
+  .phase .muted{margin-top:4px}
   .k1{border-color:var(--c1)}.k2{border-color:var(--c2)}.k3{border-color:var(--c3)}.k4{border-color:var(--c4)}.k5{border-color:var(--c5)}.k7{border-color:var(--c7)}
   .zonebox{min-height:46px;border:1px dashed var(--line);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
   .zonebox:empty::before{content:attr(data-empty);color:var(--mut);font-size:12px;padding:6px}
@@ -175,6 +182,10 @@
     <div class="card">
       <h2>Traits actifs sur ton plateau</h2>
       <div class="traits" id="traits"></div>
+    </div>
+    <div class="card">
+      <h2>Plan de partie <small>maintenant, milieu et fin</small></h2>
+      <div id="gameplan"></div>
     </div>
     <div class="card">
       <h2>Placement conseillé <small>qui mettre et à côté de qui</small></h2>
