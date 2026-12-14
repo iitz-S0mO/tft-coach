@@ -326,7 +326,7 @@
   }
 
   // Résumé pour le HUD par-dessus le jeu (version bureau)
-  const ADV = { comp: "", buy: [], craft: [], place: "" };
+  const ADV = { comp: "", buy: [], craft: [], place: "", put: [], out: [], sell: [], crafts: [] };
 
   // ---------- Placement conseillé ----------
   const FRONT = ["Frontman", "Bodyguard", "Juggernaut", "Country", "Emo", "Synthwave", "Slayer", "Disco", "Beat Master", "Melodic Heart", "Gu Feng"];
@@ -378,6 +378,7 @@
     const onBoard = new Set(S.units.filter((u) => u.zone === "board").map((u) => u.name));
     const put = chosen.filter((u) => !onBoard.has(u.name)).map((u) => u.name);
     const out = [...onBoard].filter((n) => !chosen.some((u) => u.name === n));
+    ADV.put = put; ADV.out = out;
     ADV.place = put.length ? "Pose sur le plateau : " + put.join(", ") : out.length ? "Remets sur le banc : " + out.join(", ") : "";
     if (put.length) tips.push(`Pose sur le plateau : <b>${put.map(esc).join(", ")}</b>.`);
     if (out.length) tips.push(`Remets sur le banc : ${out.map(esc).join(", ")}.`);
@@ -413,6 +414,7 @@
     const midLvl = rc ? rc + 4 : 7;
     const keep = [...ownedN].filter((n) => c.board.includes(n) || (alt && alt.comp.board.includes(n)));
     const sell = [...ownedN].filter((n) => (L >= 6 || U[n].cost <= 2) && !res.slice(0, 3).some((r) => r.comp.board.includes(n)) && !S.units.some((u) => u.name === n && u.zone === "board"));
+    ADV.sell = sell;
     const phase = (t, lvl, now, body) => `<div class="phase${now ? " now" : ""}"><div class="ph">${t}<small>${lvl}</small></div>${body}</div>`;
     const pct = Math.round(top.unitScore * 100);
     box.innerHTML = `<div class="phases">
@@ -428,7 +430,7 @@
   function renderItemPlan(top) {
     const box = $("#itemplan");
     const nComp = Object.values(S.comps).reduce((a, b) => a + b, 0);
-    if (!nComp && !S.items.length) { ADV.craft = []; box.innerHTML = '<span class="muted">Ajoute tes composants (ou lance la lecture) pour savoir quoi fabriquer et pour qui.</span>'; return; }
+    if (!nComp && !S.items.length) { ADV.craft = []; ADV.crafts = []; box.innerHTML = '<span class="muted">Ajoute tes composants (ou lance la lecture) pour savoir quoi fabriquer et pour qui.</span>'; return; }
     const comp = top.comp, it = top.items;
     const best = {};
     S.units.filter((u) => u.zone !== "shop").forEach((u) => { if (!best[u.name] || best[u.name].star < u.star) best[u.name] = u; });
@@ -451,6 +453,10 @@
       return ["", `Garde <b>${COMP_NAME[x.missing === a ? b : a]}</b> : avec ${COMP_NAME[x.missing]} ça fera <b>${esc(x.it)}</b> pour ${who}.`];
     };
     const order = { have: 0, craft: 1, half: 2 };
+    ADV.crafts = it.plan.filter((x) => x.done !== "half").map((x) => {
+      const h = holder(x.u, comp.tanks.some((t) => t[0] === x.u));
+      return { item: x.it, parts: x.done === "have" ? [x.it] : T.recipes[x.it], to: h ? h.n : x.u };
+    });
     ADV.craft = it.plan.filter((x) => x.done !== "half").slice(0, 2).map((x) => { const h = holder(x.u, comp.tanks.some((t) => t[0] === x.u)); return `${x.it.replace(/'s\b.*$/, "").split(" ")[0]} → ${h ? h.n : x.u}`; });
     const out = it.plan.slice().sort((p, q) => order[p.done] - order[q.done]).map(line);
     // objets complets et composants qui ne servent pas à la compo
@@ -499,7 +505,12 @@
     itemShort: (k) => ({ BF: "Épée", BOW: "Arc", ROD: "Baguette", TEAR: "Larme", VEST: "Cotte", CLOAK: "Cape", BELT: "Ceinture", GLOVE: "Gants", SPAT: "Spatule" })[k] || k.replace(/'s\b.*$/, "").split(" ")[0],
     itemLabel: (k) => COMP_NAME[k] || (T.recipes[k] ? k : null),
     itemChoices: () => T.components.concat(Object.keys(T.recipes).sort().map((n) => [n, n])),
-    apply({ shop, gold, level, bought, items }) {
+    apply({ shop, gold, level, bought, items, units }) {
+      if (units) {
+        S.units = S.units.filter((u) => u.zone === "shop");
+        units.forEach((u) => U[u.name] && S.units.push({ id: ++uid, name: u.name, star: u.star || 1, zone: u.zone }));
+        bought = [];
+      }
       if (items) {
         S.comps = {}; S.items = [];
         items.forEach((k) => { if (COMP_NAME[k]) S.comps[k] = (S.comps[k] || 0) + 1; else if (T.recipes[k]) S.items.push(k); });

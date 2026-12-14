@@ -223,7 +223,7 @@
         }
       }
     });
-    if (!win || win.sc < 2) return null;
+    if (!win || win.sc < 2.5) return null;
     const { xl, w } = win, bp = win;
     return Array.from({ length: 10 }, (_, k) => [xl, y0r + bp.y + k * bp.P, w, w]);
   }
@@ -235,7 +235,7 @@
         if (r) { autoSlots = r; autoSlots.W = W; }
         autoAt = Date.now();
       }
-      if (autoSlots) return autoSlots;
+      return autoSlots || []; // colonne d'objets introuvable : on ne lit rien plutôt que n'importe quoi
     }
     const z = Z.items;
     const cw = z.w * W, ch = (z.h * H) / 10, side = Math.min(cw, ch) * 0.82;
@@ -360,8 +360,9 @@
     last.shop.forEach((s) => box([s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0], s.score >= 0.85 ? COL.ok : COL.unsure, s.score >= 0.85 ? s.name : s.name + " ?"));
     if (last.level) box(last.level.box, COL.ok, "Niv. " + last.level.v);
     if (last.gold) box(last.gold.box, last.gold.v == null ? COL.bad : COL.ok, last.gold.v == null ? "Or ?" : "Or " + last.gold.v);
-    last.bench.forEach((b) => box(b.box, b.star ? COL.ok : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
-    last.board.forEach((b) => box(b.box, b.star ? "#7cf3ff" : COL.unsure, b.star ? "★".repeat(b.star) : "★ ?"));
+    const ut = (b) => (b.name ? b.name + " " : "? ") + (b.star ? "★".repeat(b.star) : "★?");
+    last.bench.forEach((b) => box(b.box, b.name ? COL.ok : COL.unsure, ut(b)));
+    last.board.forEach((b) => box(b.box, b.name ? "#7cf3ff" : COL.unsure, ut(b)));
     (last.items || []).forEach((it) => {
       if (it.empty) return;
       const nm = it.name ? window.TFTApp.itemShort(it.name) : "?";
@@ -395,7 +396,10 @@
       const st = (a) => a.map((b) => (b.star ? b.star + "★" : "?")).join(" ");
       const bs = (last.board.length ? ` · plateau : ${st(last.board)}` : "") + (last.bench.length ? ` · banc : ${st(last.bench)}` : "");
       status(`Boutique : ${last.shop.map((s) => s.name).join(", ") || "rien de lu"} · or ${last.gold?.v ?? "?"} · niveau ${last.level?.v ?? "?"}${bs} · ${Math.round(performance.now() - t0)} ms`);
+      lastBought = [];
       sync();
+      nameUnits(lastBought);
+      draw();
       sendHud();
     } catch (e) { status("Erreur de lecture : " + e.message); }
     busy = false;
@@ -419,8 +423,43 @@
     }
     const items = (last.items || []).filter((it) => it.name).map((it) => it.name);
     const readItemsOk = items.length > 0 && (last.items || []).every((it) => it.empty || it.name);
+    lastBought = bought;
     window.TFTApp.apply({ shop, gold, level, bought, items: readItemsOk ? items : null });
     prevApplied = { shop, gold };
+  }
+
+  // ---------- Qui est où : on suit chaque barre de vie du banc / plateau ----------
+  // Un achat va sur la première case libre du banc ; une unité déplacée garde son nom ;
+  // un clic sur une unité dans l'aperçu permet de corriger son nom.
+  let unitMap = [], pending = [], lastBought = [], unitsKey = "";
+  const ucenter = (b) => [b.box[0] + b.box[2] / 2, b.box[1]];
+  function nameUnits(bought) {
+    if (!last) return;
+    const W = frame.width, H = frame.height, tx = 0.035 * W, ty = 0.045 * H;
+    const bars = [...last.bench.map((b) => Object.assign(b, { zone: "bench" })), ...last.board.map((b) => Object.assign(b, { zone: "board" }))];
+    const used = new Set();
+    bars.forEach((b) => {
+      const [cx, cy] = ucenter(b);
+      let bi = -1, bd = 1e9;
+      unitMap.forEach((e, j) => { if (used.has(j)) return; const d = Math.abs(e.x - cx) / tx + Math.abs(e.y - cy) / ty; if (d < 2 && d < bd) { bd = d; bi = j; } });
+      if (bi >= 0) { used.add(bi); b.name = unitMap[bi].name; b.manual = unitMap[bi].manual; }
+    });
+    // unités disparues : gardées quelques lectures (le temps d'un glisser-déposer)
+    unitMap.forEach((e, j) => { if (!used.has(j) && e.name) pending.push({ ...e, ttl: 4 }); });
+    const fresh = bars.filter((b) => !b.name);
+    fresh.filter((b) => b.zone === "bench").sort((a, b) => a.box[0] - b.box[0]).forEach((b) => { if (bought.length) b.name = bought.shift(); });
+    fresh.filter((b) => !b.name).forEach((b) => {
+      const i = pending.findIndex((p) => p.zone !== b.zone) >= 0 ? pending.findIndex((p) => p.zone !== b.zone) : pending.length ? 0 : -1;
+      if (i >= 0) { b.name = pending[i].name; pending.splice(i, 1); }
+    });
+    pending = pending.filter((p) => --p.ttl > 0);
+    unitMap = bars.map((b) => { const [x, y] = ucenter(b); return { x, y, zone: b.zone, name: b.name || null, manual: b.manual }; });
+    // tout est nommé : on met à jour le banc et le plateau du coach
+    if (bars.length && bars.every((b) => b.name) && $("#autosync").checked) {
+      const units = bars.map((b) => ({ name: b.name, star: b.star || 1, zone: b.zone }));
+      const key = units.map((u) => u.zone + u.name + u.star).sort().join(",");
+      if (key !== unitsKey) { unitsKey = key; window.TFTApp.apply({ units }); }
+    }
   }
 
   // Version bureau : envoie ce qui a été lu au HUD transparent par-dessus le jeu.
@@ -430,13 +469,19 @@
     const r = (b) => b.map((v) => Math.round(v));
     window.desktop.sendHud({
       fw: frame.width, fh: frame.height,
-      shop: last.shop.map((s) => ({ box: r([s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0]), name: s.name, sure: s.score >= 0.85, buy: adv.buy.includes(s.name) })),
+      shop: last.shop.map((s) => {
+        // cadre sur toute la carte de la boutique (le nom est en bas à gauche de la carte)
+        const xs = last.shop.map((q) => q.x0), gaps = xs.slice(1).map((x, i) => x - xs[i]).filter((g) => g > 0);
+        const pitch = gaps.length ? Math.min(...gaps) : frame.width * 0.165, h = s.y1 - s.y0;
+        return { box: r([s.x0 - 0.5 * h, s.y0 - 8.3 * h, pitch * 0.95, 9.6 * h]), name: s.name, sure: s.score >= 0.85, buy: adv.buy.includes(s.name) };
+      }),
       level: last.level ? { v: last.level.v, box: r(last.level.box) } : null,
       gold: last.gold ? { v: last.gold.v, box: r(last.gold.box) } : null,
-      bench: last.bench.map((b) => ({ box: r(b.box), star: b.star })),
-      board: last.board.map((b) => ({ box: r(b.box), star: b.star })),
+      bench: last.bench.map((b) => ({ box: r([b.box[0], b.box[1], b.box[2], b.box[2] * 1.3]), star: b.star, name: b.name || null })),
+      board: last.board.map((b) => ({ box: r([b.box[0], b.box[1], b.box[2], b.box[2] * 1.3]), star: b.star, name: b.name || null })),
       items: (last.items || []).filter((it) => !it.empty).map((it) => ({ box: r(it.box), name: it.name, sure: it.sure, label: it.name ? window.TFTApp.itemShort(it.name) + (it.sure ? "" : "?") : "?" })),
-      advice: { comp: adv.comp, buy: adv.buy, craft: adv.craft, place: adv.place },
+      advice: { comp: adv.comp, buy: adv.buy, craft: adv.craft, place: adv.place, sell: adv.sell, put: adv.put, out: adv.out,
+        crafts: adv.crafts.map((c) => ({ parts: c.parts, to: c.to, label: window.TFTApp.itemShort(c.item) })) },
     });
   }
 
@@ -466,7 +511,7 @@
   $("#shotfile").onchange = (e) => {
     const f = e.target.files[0]; if (!f) return;
     const img = new Image();
-    img.onload = () => { if (live) stop(); autoSlots = null; still = img; last = null; prevKey = ""; stable = 0; prevApplied = null; $("#livewrap").hidden = false; grab(); draw(); clearInterval(timer); tick(); };
+    img.onload = () => { if (live) stop(); autoSlots = null; still = img; last = null; prevKey = ""; stable = 0; $("#livewrap").hidden = false; grab(); draw(); clearInterval(timer); tick(); };
     img.src = URL.createObjectURL(f);
     e.target.value = "";
   };
@@ -485,7 +530,17 @@
     if (!last || !last.items) return;
     const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * frame.width, y = (e.clientY - r.top) / r.height * frame.height;
     const i = last.items.findIndex((it) => !it.empty && x >= it.box[0] && x <= it.box[0] + it.box[2] && y >= it.box[1] && y <= it.box[1] + it.box[3]);
-    if (i < 0) return;
+    if (i < 0) {
+      const units = [...last.bench, ...last.board];
+      const u = units.find((b) => x >= b.box[0] - 6 && x <= b.box[0] + b.box[2] + 6 && y >= b.box[1] - 20 && y <= b.box[1] + b.box[3] + 6);
+      if (!u) return;
+      const up = $("#unitpick");
+      up._unit = u;
+      up.style.left = Math.min(r.width - 220, (e.clientX - r.left) + 10) + "px";
+      up.style.top = (cv.offsetTop + (e.clientY - r.top)) + "px";
+      up.hidden = false; up.value = ""; up.focus();
+      return;
+    }
     pick.dataset.i = i;
     pick.style.left = Math.min(r.width - 220, (e.clientX - r.left) + 10) + "px";
     pick.style.top = (cv.offsetTop + (e.clientY - r.top)) + "px";
@@ -494,6 +549,18 @@
   cv.addEventListener("click", (e) => { if (!calib) askItem(e); });
   pick.onchange = () => { teach(+pick.dataset.i, pick.value); pick.hidden = true; };
   pick.onblur = () => setTimeout(() => (pick.hidden = true), 150);
+  const upick = $("#unitpick");
+  upick.innerHTML = '<option value="">Quel champion est-ce ?</option>' + window.TFTApp.names.slice().sort().map((n) => `<option>${n.replace(/[&<>"']/g, "")}</option>`).join("");
+  upick.onchange = () => {
+    const u = upick._unit; upick.hidden = true;
+    if (!u || !upick.value) return;
+    u.name = upick.value;
+    const [x, y] = ucenter(u);
+    const e = unitMap.find((m) => Math.abs(m.x - x) < 2 && Math.abs(m.y - y) < 2);
+    if (e) { e.name = u.name; e.manual = true; } else unitMap.push({ x, y, zone: u.zone, name: u.name, manual: true });
+    nameUnits([]); draw(); sendHud();
+  };
+  upick.onblur = () => setTimeout(() => (upick.hidden = true), 150);
   $("#itemreset").onclick = () => { TPL = Object.assign({}, window.TFT.itemTemplates || {}); try { localStorage.removeItem(TKEY); } catch (e) {} tick(); };
 
   // Déplacer / redimensionner la zone en mode réglage.
