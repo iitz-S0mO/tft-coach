@@ -31,6 +31,12 @@
   .champ .cost{position:absolute;top:2px;right:4px;font-size:10px;color:var(--mut)}
   .champ:hover{filter:brightness(1.2)}
   .champ.owned::after{content:"✓";position:absolute;top:1px;left:4px;font-size:10px;color:var(--good)}
+  .champ .pic,.sa .pic{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:5px;margin-bottom:3px}
+  .champ{padding:4px 4px 5px}
+  .mini{width:20px;height:20px;border-radius:4px;object-fit:cover;vertical-align:middle;margin-right:4px}
+  .chip{padding-left:4px}
+  .bu{display:inline-flex;align-items:center;padding:1px 6px 1px 2px}
+  .bu .mini{width:18px;height:18px;margin-right:3px}
   .k1{border-color:var(--c1)}.k2{border-color:var(--c2)}.k3{border-color:var(--c3)}.k4{border-color:var(--c4)}.k5{border-color:var(--c5)}.k7{border-color:var(--c7)}
   .zonebox{min-height:46px;border:1px dashed var(--line);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
   .zonebox:empty::before{content:attr(data-empty);color:var(--mut);font-size:12px;padding:6px}

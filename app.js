@@ -14,6 +14,31 @@
     reroll3: "Reroll 3 coûts (niveau 7)",
   };
 
+  // ---------- Portraits officiels (Data Dragon de Riot) ----------
+  // Chargés à l'exécution ; si le réseau ne répond pas, on garde les initiales.
+  let IMG = {};
+  const norm = (n) => n.toLowerCase().replace(/\b(k\/da|td)\b/g, "").replace(/[^a-z]/g, "");
+  const face = (n, cls) => IMG[norm(n)] ? `<img class="${cls}" src="${esc(IMG[norm(n)])}" alt="" loading="lazy" onerror="this.remove()">` : "";
+  async function loadPortraits() {
+    try { const c = JSON.parse(localStorage.getItem("tft-coach-img") || "null"); if (c && Date.now() - c.t < 864e5) { IMG = c.m; return true; } } catch (e) {}
+    const DD = "https://ddragon.leagueoflegends.com";
+    const ver = (await (await fetch(DD + "/api/versions.json")).json())[0];
+    const m = {};
+    try { // icônes de champions League of Legends (repli)
+      const lol = (await (await fetch(`${DD}/cdn/${ver}/data/en_US/champion.json`)).json()).data;
+      Object.values(lol).forEach((c) => (m[norm(c.name)] = `${DD}/cdn/${ver}/img/champion/${c.image.full}`));
+    } catch (e) {}
+    try { // portraits TFT du set le plus récent (prioritaires)
+      const tft = Object.values((await (await fetch(`${DD}/cdn/${ver}/data/en_US/tft-champion.json`)).json()).data);
+      const setOf = (c) => +((c.id || "").match(/^TFT(\d+)_/i) || [0, 0])[1];
+      const last = Math.max(...tft.map(setOf));
+      tft.filter((c) => setOf(c) === last && c.image).forEach((c) => (m[norm(c.name)] = `${DD}/cdn/${ver}/img/tft-champion/${c.image.full}`));
+    } catch (e) {}
+    IMG = m;
+    if (Object.keys(m).length) try { localStorage.setItem("tft-coach-img", JSON.stringify({ t: Date.now(), m })); } catch (e) {}
+    return true;
+  }
+
   // ---------- État ----------
   const KEY = "tft-coach-v1";
   const blank = () => ({ units: [], comps: {}, items: [], level: 4, gold: 10, hp: 100 });
@@ -44,7 +69,7 @@
     const owned = new Set(S.units.filter((u) => u.zone !== "shop").map((u) => u.name));
     $("#pool").innerHTML = T.units
       .filter(([n, c, t]) => (!costFilter || c === costFilter) && (!q || n.toLowerCase().includes(q) || t.some((x) => x.toLowerCase().includes(q) || tfr(x).toLowerCase().includes(q))))
-      .map(([n, c, t]) => `<div class="champ k${c}${owned.has(n) ? " owned" : ""}" data-n="${esc(n)}" title="${esc(t.map(tfr).join(", "))}"><span class="cost">${c}</span><span class="ini">${initials(n)}</span>${esc(n)}</div>`)
+      .map(([n, c, t]) => `<div class="champ k${c}${owned.has(n) ? " owned" : ""}" data-n="${esc(n)}" title="${esc(t.map(tfr).join(", "))}"><span class="cost">${c}</span>${face(n, "pic") || `<span class="ini">${initials(n)}</span>`}${esc(n)}</div>`)
       .join("");
   }
   $("#pool").onclick = (e) => {
@@ -64,7 +89,7 @@
         const stars = z === "shop" ? "" : `<span class="stars" data-a="star" title="Changer les étoiles">${"★".repeat(u.star)}</span>`;
         const mv = z === "shop" ? `<span class="mv" data-a="buy" title="Acheter : mettre sur le banc">acheter</span>`
           : `<span class="mv" data-a="move" title="Déplacer">${z === "board" ? "→banc" : "→plateau"}</span>`;
-        return `<div class="chip k${c}" data-id="${u.id}">${esc(u.name)}${stars}${mv}<span class="x" data-a="del" title="Retirer">✕</span></div>`;
+        return `<div class="chip k${c}" data-id="${u.id}">${face(u.name, "mini")}${esc(u.name)}${stars}${mv}<span class="x" data-a="del" title="Retirer">✕</span></div>`;
       }).join("");
     });
   }
@@ -272,7 +297,7 @@
         const own = inv.own[n], sh = inv.shop[n];
         const cls = own ? "have" : sh ? "shop" : "";
         const st = own ? " " + "★".repeat(starFromCopies(own)) : sh ? " 🛒" : "";
-        return `<span class="bu k${U[n].cost} ${cls}${carries.has(n) ? " carry" : ""}" title="${esc(U[n].traits.map(tfr).join(", "))}">${esc(n)}${st}</span>`;
+        return `<span class="bu k${U[n].cost} ${cls}${carries.has(n) ? " carry" : ""}" title="${esc(U[n].traits.map(tfr).join(", "))}">${face(n, "mini")}${esc(n)}${st}</span>`;
       }).join("");
       const why = explain(r).map(([k, t]) => `<li class="${k}">${t}</li>`).join("");
       const items = c.carries.concat(c.tanks).map(([u, its]) => `<div><b>${esc(u)}</b> : ${its.map(esc).join(", ")}</div>`).join("");
@@ -311,7 +336,7 @@
       else if (own) { v = "Si l'or le permet"; cls = "maybe"; why = `Tu en as déjà ${own} copie${own > 1 ? "s" : ""}.`; }
       else if (S.level <= 4 && c <= 2) { v = "Possible"; cls = "maybe"; why = "Utile pour tenir le début de partie."; }
       else { v = "Ignorer"; cls = "skip"; why = "Pas dans tes compos."; }
-      return `<div class="sa k${c}"><b>${esc(n)}</b>${c} 🪙<div class="v ${cls}">${v}</div><div class="muted">${why}</div></div>`;
+      return `<div class="sa k${c}">${face(n, "pic")}<b>${esc(n)}</b>${c} 🪙<div class="v ${cls}">${v}</div><div class="muted">${why}</div></div>`;
     }).join("");
   }
 
@@ -321,4 +346,5 @@
     renderPool(); renderZones(); renderComps(); renderTraits(); renderResults();
   }
   update();
+  loadPortraits().then(update).catch(() => {});
 })();
