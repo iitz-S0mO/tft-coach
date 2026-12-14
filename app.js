@@ -320,6 +320,7 @@
     }).join("") + (res.length > 6 ? `<details><summary>Voir les ${res.length - 6} autres compos</summary>${res.slice(6).map((r) => `<div class="muted">${Math.round(r.total * 100)}% · <span class="tier t${r.comp.tier}">${r.comp.tier}</span> ${esc(r.comp.name)}</div>`).join("")}</details>` : "");
     renderShopAdvice(res, inv);
     renderPlacement(res[0]);
+    renderItemPlan(res[0]);
   }
 
   // ---------- Placement conseillé ----------
@@ -371,6 +372,47 @@
     if (near.length) tips.push(`À un champion près : ${near.slice(0, 2).join(" ; ")} (en échange d'une unité plus faible).`);
     box.innerHTML = `<div class="muted" style="margin-bottom:6px">Niveau ${N} : ${N} champion${N > 1 ? "s" : ""} sur le plateau · pour viser « ${esc(comp.name)} »</div>
       <div class="hexes"><div class="side">Vers l'ennemi ↑</div>${rows}</div><ul class="why">${tips.map((t) => `<li>${t}</li>`).join("")}</ul>`;
+  }
+
+  // ---------- Plan d'objets ----------
+  const TANK_ITEMS = ["Warmog's Armor", "Gargoyle Stoneplate", "Crownguard", "Bramble Vest", "Sunfire Cape", "Dragon's Claw", "Evenshroud", "Protector's Vow", "Spirit Visage", "Steadfast Heart", "Adaptive Helm"];
+  function renderItemPlan(top) {
+    const box = $("#itemplan");
+    const nComp = Object.values(S.comps).reduce((a, b) => a + b, 0);
+    if (!nComp && !S.items.length) { box.innerHTML = '<span class="muted">Ajoute tes composants (ou lance la lecture) pour savoir quoi fabriquer et pour qui.</span>'; return; }
+    const comp = top.comp, it = top.items;
+    const best = {};
+    S.units.filter((u) => u.zone !== "shop").forEach((u) => { if (!best[u.name] || best[u.name].star < u.star) best[u.name] = u; });
+    const owned = Object.values(best);
+    const tankish = (n) => comp.tanks.some((x) => x[0] === n) || (U[n].traits.some((t) => FRONT.includes(t)) && !U[n].traits.some((t) => BACK.includes(t)));
+    const strength = (u) => U[u.name].cost * (u.star === 3 ? 9 : u.star === 2 ? 3 : 1);
+    // qui porte l'objet maintenant : la cible si tu l'as, sinon une unité du même rôle en attendant
+    const holder = (target, isTank) => {
+      if (best[target]) return { n: target, temp: false };
+      const pool = owned.filter((u) => tankish(u.name) === isTank).sort((a, b) => strength(b) - strength(a));
+      return pool[0] ? { n: pool[0].name, temp: true } : null;
+    };
+    const line = (x) => {
+      const isTank = comp.tanks.some((t) => t[0] === x.u);
+      const h = holder(x.u, isTank);
+      const who = !h ? `<b>${esc(x.u)}</b> (pas encore sur ton banc)` : h.temp ? `<b>${esc(h.n)}</b> en attendant ${esc(x.u)}` : `<b>${esc(h.n)}</b>`;
+      const [a, b] = T.recipes[x.it];
+      if (x.done === "have") return ["g", `Tu as déjà <b>${esc(x.it)}</b> : mets-le sur ${who}.`];
+      if (x.done === "craft") return ["g", `Fusionne <b>${COMP_NAME[a]} + ${COMP_NAME[b]}</b> → <b>${esc(x.it)}</b> pour ${who}.`];
+      return ["", `Garde <b>${COMP_NAME[x.missing === a ? b : a]}</b> : avec ${COMP_NAME[x.missing]} ça fera <b>${esc(x.it)}</b> pour ${who}.`];
+    };
+    const order = { have: 0, craft: 1, half: 2 };
+    const out = it.plan.slice().sort((p, q) => order[p.done] - order[q.done]).map(line);
+    // objets complets et composants qui ne servent pas à la compo
+    const used = new Set(it.plan.filter((x) => x.done === "have").map((x) => x.it));
+    S.items.filter((x) => !used.has(x)).forEach((x) => {
+      const isTank = TANK_ITEMS.includes(x);
+      const pool = owned.filter((u) => tankish(u.name) === isTank).sort((a, b) => strength(b) - strength(a));
+      out.push(["b", `<b>${esc(x)}</b> n'est pas idéal pour cette compo : mets-le sur ${pool[0] ? "<b>" + esc(pool[0].name) + "</b>" : (isTank ? "ton meilleur tank" : "ta meilleure carry")} pour gagner tes combats en attendant.`]);
+    });
+    const left = Object.entries(it.leftover).filter(([, n]) => n > 0);
+    if (left.length) out.push(["", `Composants libres : ${left.map(([k, n]) => (n > 1 ? n + "× " : "") + COMP_NAME[k]).join(", ")}. Garde-les pour ta compo, ou fusionne-les si tu perds trop de PV.`]);
+    box.innerHTML = `<div class="muted" style="margin-bottom:4px">Pour « ${esc(comp.name)} »</div><ul class="why">${out.map(([k, t]) => `<li class="${k}">${t}</li>`).join("")}</ul>`;
   }
 
   function renderShopAdvice(res, inv) {
