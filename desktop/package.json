@@ -1,0 +1,25 @@
+{
+  "name": "coach-tft",
+  "productName": "Coach TFT",
+  "version": "1.0.0",
+  "description": "Coach TFT : lit ton écran de Teamfight Tactics et affiche un HUD par-dessus le jeu.",
+  "main": "main.js",
+  "license": "MIT",
+  "scripts": {
+    "copy-web": "node copy-web.js",
+    "start": "npm run copy-web && electron .",
+    "dist": "npm run copy-web && electron-builder --win nsis portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "io.github.iitz-s0mo.coach-tft",
+    "productName": "Coach TFT",
+    "files": ["main.js", "preload.js", "overlay.html", "overlay.js", "app/**/*"],
+    "win": { "target": ["nsis", "portable"] },
+    "nsis": { "oneClick": true, "perMachine": false, "artifactName": "Coach-TFT-Setup-${version}.exe" },
+    "portable": { "artifactName": "Coach-TFT-portable-${version}.exe" }
+  }
+}

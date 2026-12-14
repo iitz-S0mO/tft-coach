@@ -396,6 +396,7 @@
       const bs = (last.board.length ? ` · plateau : ${st(last.board)}` : "") + (last.bench.length ? ` · banc : ${st(last.bench)}` : "");
       status(`Boutique : ${last.shop.map((s) => s.name).join(", ") || "rien de lu"} · or ${last.gold?.v ?? "?"} · niveau ${last.level?.v ?? "?"}${bs} · ${Math.round(performance.now() - t0)} ms`);
       sync();
+      sendHud();
     } catch (e) { status("Erreur de lecture : " + e.message); }
     busy = false;
   }
@@ -420,6 +421,23 @@
     const readItemsOk = items.length > 0 && (last.items || []).every((it) => it.empty || it.name);
     window.TFTApp.apply({ shop, gold, level, bought, items: readItemsOk ? items : null });
     prevApplied = { shop, gold };
+  }
+
+  // Version bureau : envoie ce qui a été lu au HUD transparent par-dessus le jeu.
+  function sendHud() {
+    if (!window.desktop || !last) return;
+    const adv = window.TFTApp.advice();
+    const r = (b) => b.map((v) => Math.round(v));
+    window.desktop.sendHud({
+      fw: frame.width, fh: frame.height,
+      shop: last.shop.map((s) => ({ box: r([s.x0, s.y0, s.x1 - s.x0, s.y1 - s.y0]), name: s.name, sure: s.score >= 0.85, buy: adv.buy.includes(s.name) })),
+      level: last.level ? { v: last.level.v, box: r(last.level.box) } : null,
+      gold: last.gold ? { v: last.gold.v, box: r(last.gold.box) } : null,
+      bench: last.bench.map((b) => ({ box: r(b.box), star: b.star })),
+      board: last.board.map((b) => ({ box: r(b.box), star: b.star })),
+      items: (last.items || []).filter((it) => !it.empty).map((it) => ({ box: r(it.box), name: it.name, sure: it.sure, label: it.name ? window.TFTApp.itemShort(it.name) + (it.sure ? "" : "?") : "?" })),
+      advice: { comp: adv.comp, buy: adv.buy, craft: adv.craft, place: adv.place },
+    });
   }
 
   let timer = null;
@@ -499,4 +517,8 @@
   });
   cv.addEventListener("pointerup", () => { if (drag) { drag = null; saveZ(); } });
   new ResizeObserver(draw).observe(cv);
+  if (window.desktop) {
+    $("#livestatus").textContent = "Version bureau : la lecture démarre toute seule sur ton écran principal. Alt+H : cacher/montrer le HUD sur le jeu · Alt+C : revenir au coach.";
+    $("#livewrap").hidden = false;
+  }
 })();

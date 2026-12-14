@@ -319,10 +319,14 @@
       </div>`;
     }).join("") + (res.length > 6 ? `<details><summary>Voir les ${res.length - 6} autres compos</summary>${res.slice(6).map((r) => `<div class="muted">${Math.round(r.total * 100)}% · <span class="tier t${r.comp.tier}">${r.comp.tier}</span> ${esc(r.comp.name)}</div>`).join("")}</details>` : "");
     renderShopAdvice(res, inv);
+    ADV.comp = `${res[0].comp.name} (${Math.round(res[0].total * 100)}%)`;
     renderPlacement(res[0]);
     renderGamePlan(res, inv);
     renderItemPlan(res[0]);
   }
+
+  // Résumé pour le HUD par-dessus le jeu (version bureau)
+  const ADV = { comp: "", buy: [], craft: [], place: "" };
 
   // ---------- Placement conseillé ----------
   const FRONT = ["Frontman", "Bodyguard", "Juggernaut", "Country", "Emo", "Synthwave", "Slayer", "Disco", "Beat Master", "Melodic Heart", "Gu Feng"];
@@ -374,6 +378,7 @@
     const onBoard = new Set(S.units.filter((u) => u.zone === "board").map((u) => u.name));
     const put = chosen.filter((u) => !onBoard.has(u.name)).map((u) => u.name);
     const out = [...onBoard].filter((n) => !chosen.some((u) => u.name === n));
+    ADV.place = put.length ? "Pose sur le plateau : " + put.join(", ") : out.length ? "Remets sur le banc : " + out.join(", ") : "";
     if (put.length) tips.push(`Pose sur le plateau : <b>${put.map(esc).join(", ")}</b>.`);
     if (out.length) tips.push(`Remets sur le banc : ${out.map(esc).join(", ")}.`);
     const c0 = back.find((u) => role(u.name) === "carry") || back[0];
@@ -423,7 +428,7 @@
   function renderItemPlan(top) {
     const box = $("#itemplan");
     const nComp = Object.values(S.comps).reduce((a, b) => a + b, 0);
-    if (!nComp && !S.items.length) { box.innerHTML = '<span class="muted">Ajoute tes composants (ou lance la lecture) pour savoir quoi fabriquer et pour qui.</span>'; return; }
+    if (!nComp && !S.items.length) { ADV.craft = []; box.innerHTML = '<span class="muted">Ajoute tes composants (ou lance la lecture) pour savoir quoi fabriquer et pour qui.</span>'; return; }
     const comp = top.comp, it = top.items;
     const best = {};
     S.units.filter((u) => u.zone !== "shop").forEach((u) => { if (!best[u.name] || best[u.name].star < u.star) best[u.name] = u; });
@@ -446,6 +451,7 @@
       return ["", `Garde <b>${COMP_NAME[x.missing === a ? b : a]}</b> : avec ${COMP_NAME[x.missing]} ça fera <b>${esc(x.it)}</b> pour ${who}.`];
     };
     const order = { have: 0, craft: 1, half: 2 };
+    ADV.craft = it.plan.filter((x) => x.done !== "half").slice(0, 2).map((x) => { const h = holder(x.u, comp.tanks.some((t) => t[0] === x.u)); return `${x.it.replace(/'s\b.*$/, "").split(" ")[0]} → ${h ? h.n : x.u}`; });
     const out = it.plan.slice().sort((p, q) => order[p.done] - order[q.done]).map(line);
     // objets complets et composants qui ne servent pas à la compo
     const used = new Set(it.plan.filter((x) => x.done === "have").map((x) => x.it));
@@ -463,6 +469,7 @@
     const shop = S.units.filter((u) => u.zone === "shop");
     $("#shopcard").style.display = shop.length ? "" : "none";
     const top = res.slice(0, 3);
+    ADV.buy = [];
     $("#shopadv").innerHTML = shop.map((u) => {
       const n = u.name, c = U[n].cost, own = inv.own[n] || 0;
       const inTop = top.findIndex((r) => r.comp.board.includes(n));
@@ -474,6 +481,7 @@
       else if (own) { v = "Si l'or le permet"; cls = "maybe"; why = `Tu en as déjà ${own} copie${own > 1 ? "s" : ""}.`; }
       else if (S.level <= 4 && c <= 2) { v = "Possible"; cls = "maybe"; why = "Utile pour tenir le début de partie."; }
       else { v = "Ignorer"; cls = "skip"; why = "Pas dans tes compos."; }
+      if (cls === "buy") ADV.buy.push(n);
       return `<div class="sa k${c}">${face(n, "pic")}<b>${esc(n)}</b>${c} 🪙<div class="v ${cls}">${v}</div><div class="muted">${why}</div></div>`;
     }).join("");
   }
@@ -487,6 +495,7 @@
   window.TFTApp = {
     names: T.units.map((u) => u[0]),
     cost: (n) => (U[n] ? U[n].cost : 0),
+    advice: () => ADV,
     itemShort: (k) => ({ BF: "Épée", BOW: "Arc", ROD: "Baguette", TEAR: "Larme", VEST: "Cotte", CLOAK: "Cape", BELT: "Ceinture", GLOVE: "Gants", SPAT: "Spatule" })[k] || k.replace(/'s\b.*$/, "").split(" ")[0],
     itemLabel: (k) => COMP_NAME[k] || (T.recipes[k] ? k : null),
     itemChoices: () => T.components.concat(Object.keys(T.recipes).sort().map((n) => [n, n])),
