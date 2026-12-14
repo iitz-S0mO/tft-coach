@@ -5,7 +5,7 @@ window.TFT = {
   patch: "19.1",
   units: [
     // [nom, coût, traits]
-    ["Elise",1,["Ionic Spark","Frontman"]],["Gnar",1,["Pentakill","Trickshot"]],["Katarina",1,["Classical","Slayer"]],
+    ["Elise",1,["Ionic Spark","Frontman"]],["Gnar",1,["Pentakill","Trickshot"]],["Katarina",1,["Classical","Slayer","Collab"]],
     ["Kayn",1,["Heartsteel","Slayer"]],["Kennen",1,["True Damage","Bodyguard"]],["Kobuko",1,["Hyperpop","Frontman"]],
     ["Lillia",1,["K/DA","Bodyguard"]],["Neeko",1,["K/DA","Encore","Prodigy"]],["Olaf",1,["Pentakill","Rock","Juggernaut"]],
     ["Sett",1,["Heartsteel","Frontman"]],["Taric",1,["Beach Pop","Juggernaut"]],["Varus",1,["Rock","Encore"]],
@@ -45,8 +45,8 @@ window.TFT = {
     "Swiftstriker":[2,3,4,5],"Trickshot":[2,3,4],"True Damage":[3,5],"Collab":[3,5]
   },
   traitFr: {
-    "Arcanist":"Arcaniste","Bodyguard":"Garde du corps","Choreographer":"Chorégraphe","Classical":"Classique","Frontman":"Leader",
-    "Hitmaker":"Faiseur de tubes","Juggernaut":"Mastodonte","Prodigy":"Prodige","Renegade":"Renégat","Slayer":"Tueur",
+    "Arcanist":"Arcaniste","Bodyguard":"Garde du corps","Choreographer":"Chorégraphe","Classical":"Classique","Frontman":"Tête d'affiche",
+    "Hitmaker":"Faiseur de tubes","Juggernaut":"Colosse","Encore":"Bis","Prodigy":"Prodige","Renegade":"Renégat","Slayer":"Bourreau",
     "Swiftstriker":"Frappe-éclair","Trickshot":"Tir fantaisie"
   },
   components: [
@@ -73,7 +73,7 @@ window.TFT = {
      carries:[["Vayne",["Guinsoo's Rageblade","Infinity Edge","Kraken's Fury"]],["Graves",["Sterak's Gage","Hand of Justice","Striker's Flail"]]],
      tanks:[["Yorick",["Crownguard","Gargoyle Stoneplate","Warmog's Armor"]]],
      board:["Vayne","Draven","Kai'Sa","Twisted Fate","Yorick","Zac","Braum","Graves","Pyke"],
-     tip:"4 Tir fantaisie + Mastodonte. Pousse niveau 8 en 4-1, Pyke au niveau 9."},
+     tip:"4 Tir fantaisie + Colosse. Pousse niveau 8 en 4-1, Pyke au niveau 9."},
     {name:"Garde du corps reroll (Jax / Séraphine)",tier:"S",style:"reroll2",
      carries:[["Jax",["Spear of Shojin","Titan's Resolve","Bloodthirster"]],["Seraphine",["Morellonomicon","Void Staff","Blue Buff"]]],
      tanks:[["Nasus",["Crownguard","Gargoyle Stoneplate","Spirit Visage"]]],
@@ -128,8 +128,8 @@ window.TFT = {
      carries:[["Graves",["Quicksilver","Last Whisper","Sterak's Gage"]],["Vladimir",["Blue Buff","Jeweled Gauntlet"]]],
      tanks:[["Zac",["Crownguard","Warmog's Armor","Gargoyle Stoneplate"]]],
      board:["Graves","Zac","Syndra","Ashe","Renekton","Taric","Vladimir","Pyke","Taliyah"],
-     tip:"Beach Pop + Mastodonte. Yuumi peut remplacer Vladimir."},
-    {name:"Tueur reroll (Viego / Briar)",tier:"B",style:"reroll3",
+     tip:"Beach Pop + Colosse. Yuumi peut remplacer Vladimir."},
+    {name:"Bourreau reroll (Viego / Briar)",tier:"B",style:"reroll3",
      carries:[["Viego",["Infinity Edge","Edge of Night","Sterak's Gage"]],["Briar",["Bloodthirster","Hand of Justice","Titan's Resolve"]]],
      tanks:[["K'Sante",["Gargoyle Stoneplate","Warmog's Armor","Crownguard"]]],
      board:["Viego","Briar","Camille","Kayn","K'Sante","Braum","Yasuo","Yone","Tibbers"],

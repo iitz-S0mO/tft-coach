@@ -148,7 +148,7 @@
 
   <section>
     <div class="card live">
-      <h2>Lecture en direct <small>ta boutique, ton or et ton niveau</small></h2>
+      <h2>Lecture en direct <small>boutique, or, niveau et étoiles du banc</small></h2>
       <div class="row">
         <button id="livebtn" class="on">📡 Lire mon écran en direct</button>
         <label class="btn">🖼 Tester avec une capture<input type="file" id="shotfile" accept="image/*" hidden></label>
@@ -158,7 +158,7 @@
       <div id="livewrap" hidden>
         <canvas id="hud"></canvas>
         <div class="legend"><span style="--c:#ff9f1c">zone lue</span><span style="--c:#ffd60a">compris</span><span style="--c:#ff9f1c;--s:solid">pas sûr</span><span style="--c:#ff4d4d">pas compris</span></div>
-        <p id="calibhelp" class="muted" hidden>Glisse chaque cadre orange sur la bonne zone de ton écran : les <b>noms</b> des 5 champions de la boutique, ton <b>or</b> et ton <b>niveau</b>. Le petit carré en bas à droite sert à redimensionner. <button id="calibreset">Remettre par défaut</button></p>
+        <p id="calibhelp" class="muted" hidden>Le cadre orange doit couvrir le bas de ton écran : la barre de boutique avec ton niveau et ton or. Les noms y sont trouvés automatiquement. Glisse-le, ou redimensionne-le avec le petit carré en bas à droite. <button id="calibreset">Remettre par défaut</button></p>
       </div>
       <div class="muted" id="livestatus">Choisis la fenêtre de TFT (mode « plein écran fenêtré »). Seule l'image est lue, rien n'est touché dans le jeu.</div>
     </div>

@@ -348,7 +348,9 @@
   // Point d'entrée pour la lecture en direct (live.js).
   window.TFTApp = {
     names: T.units.map((u) => u[0]),
-    apply({ shop, gold, level }) {
+    cost: (n) => (U[n] ? U[n].cost : 0),
+    apply({ shop, gold, level, bought }) {
+      (bought || []).forEach((n) => { if (U[n]) { S.units.push({ id: ++uid, name: n, star: 1, zone: "bench" }); combine(n); } });
       if (shop) {
         S.units = S.units.filter((u) => u.zone !== "shop");
         shop.slice(0, 5).forEach((n) => U[n] && S.units.push({ id: ++uid, name: n, star: 1, zone: "shop" }));
