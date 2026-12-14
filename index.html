@@ -37,6 +37,11 @@
   .chip{padding-left:4px}
   .bu{display:inline-flex;align-items:center;padding:1px 6px 1px 2px}
   .bu .mini{width:18px;height:18px;margin-right:3px}
+  .live canvas{width:100%;display:block;margin-top:10px;border-radius:8px;background:#000;touch-action:none}
+  .btn{display:inline-block;background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer}
+  .legend{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:var(--mut);margin-top:6px}
+  .legend span::before{content:"";display:inline-block;width:12px;height:10px;border:2px var(--s,dashed) var(--c);margin-right:4px;vertical-align:-1px}
+  #livestatus{margin-top:8px}
   .k1{border-color:var(--c1)}.k2{border-color:var(--c2)}.k3{border-color:var(--c3)}.k4{border-color:var(--c4)}.k5{border-color:var(--c5)}.k7{border-color:var(--c7)}
   .zonebox{min-height:46px;border:1px dashed var(--line);border-radius:10px;padding:6px;display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
   .zonebox:empty::before{content:attr(data-empty);color:var(--mut);font-size:12px;padding:6px}
@@ -142,6 +147,21 @@
   </section>
 
   <section>
+    <div class="card live">
+      <h2>Lecture en direct <small>ta boutique, ton or et ton niveau</small></h2>
+      <div class="row">
+        <button id="livebtn" class="on">📡 Lire mon écran en direct</button>
+        <label class="btn">🖼 Tester avec une capture<input type="file" id="shotfile" accept="image/*" hidden></label>
+        <button id="calibbtn">Régler les zones</button>
+        <label class="muted"><input type="checkbox" id="autosync" checked> Mettre à jour automatiquement</label>
+      </div>
+      <div id="livewrap" hidden>
+        <canvas id="hud"></canvas>
+        <div class="legend"><span style="--c:#ff9f1c">zone lue</span><span style="--c:#ffd60a">compris</span><span style="--c:#ff9f1c;--s:solid">pas sûr</span><span style="--c:#ff4d4d">pas compris</span></div>
+        <p id="calibhelp" class="muted" hidden>Glisse chaque cadre orange sur la bonne zone de ton écran : les <b>noms</b> des 5 champions de la boutique, ton <b>or</b> et ton <b>niveau</b>. Le petit carré en bas à droite sert à redimensionner. <button id="calibreset">Remettre par défaut</button></p>
+      </div>
+      <div class="muted" id="livestatus">Choisis la fenêtre de TFT (mode « plein écran fenêtré »). Seule l'image est lue, rien n'est touché dans le jeu.</div>
+    </div>
     <div class="card">
       <h2>Traits actifs sur ton plateau</h2>
       <div class="traits" id="traits"></div>
@@ -160,5 +180,7 @@
 
 <script src="data.js"></script>
 <script src="app.js"></script>
+<script src="vendor/tesseract.min.js"></script>
+<script src="live.js"></script>
 </body>
 </html>

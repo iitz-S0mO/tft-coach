@@ -345,6 +345,19 @@
     $("#level").value = S.level; $("#gold").value = S.gold; $("#hp").value = S.hp;
     renderPool(); renderZones(); renderComps(); renderTraits(); renderResults();
   }
+  // Point d'entrée pour la lecture en direct (live.js).
+  window.TFTApp = {
+    names: T.units.map((u) => u[0]),
+    apply({ shop, gold, level }) {
+      if (shop) {
+        S.units = S.units.filter((u) => u.zone !== "shop");
+        shop.slice(0, 5).forEach((n) => U[n] && S.units.push({ id: ++uid, name: n, star: 1, zone: "shop" }));
+      }
+      if (gold != null) S.gold = gold;
+      if (level != null) S.level = level;
+      update();
+    },
+  };
   update();
   loadPortraits().then(update).catch(() => {});
 })();
