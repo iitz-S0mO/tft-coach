@@ -405,6 +405,7 @@
       const bs = (last.board.length ? ` · plateau : ${st(last.board)}` : "") + (last.bench.length ? ` · banc : ${st(last.bench)}` : "");
       status(`Boutique : ${last.shop.map((s) => s.name).join(", ") || "rien de lu"} · or ${last.gold?.v ?? "?"} · niveau ${last.level?.v ?? "?"}${bs} · ${Math.round(performance.now() - t0)} ms`);
       lastBought = [];
+      checkNewGame();
       sync();
       nameUnits(lastBought);
       draw();
@@ -439,7 +440,8 @@
   // ---------- Qui est où : on suit chaque barre de vie du banc / plateau ----------
   // Un achat va sur la première case libre du banc ; une unité déplacée garde son nom ;
   // un clic sur une unité dans l'aperçu permet de corriger son nom.
-  let unitMap = [], pending = [], lastBought = [], unitsKey = "", lastWords = [];
+  let unitMap = [], pending = [], lastBought = [], unitsKey = "", lastWords = [], lastLevel = null;
+  const LOOK = {}; // apparence apprise de chaque champion (histogramme de couleurs)
   // Version bureau, Alt+S : enregistre l'image vue par l'appli + ce qu'elle a lu (pour corriger les réglages).
   window.__coachSnapshot = () => ({
     png: frame.width ? frame.toDataURL("image/png") : null,
@@ -447,33 +449,74 @@
       shop: last && last.shop.map((s) => s.name), gold: last && last.gold, level: last && last.level, slots: last && (last.items || []).map((i) => i.box.map(Math.round)) }),
   });
   const ucenter = (b) => [b.box[0] + b.box[2] / 2, b.box[1]];
+  // Apparence d'une unité : couleurs sous sa barre de vie, sans le fond violet du plateau.
+  function unitSig(b) {
+    const w = b.box[2], x0 = Math.max(0, Math.round(b.box[0] + w * 0.25)), x1 = Math.min(frame.width, Math.round(b.box[0] + w * 0.95));
+    const y0 = Math.round(b.box[1] + w * 0.2), y1 = Math.min(frame.height, Math.round(b.box[1] + w * 1.0));
+    if (x1 <= x0 || y1 <= y0) return null;
+    const d = fctx.getImageData(x0, y0, x1 - x0, y1 - y0).data, h = new Float32Array(64);
+    let n = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], g = d[i + 1], bl = d[i + 2], mx = Math.max(r, g, bl), mn = Math.min(r, g, bl);
+      if (bl > g && r > g && mx - mn < 150 && (bl - g) > 25) continue; // fond violet / lavande
+      h[(r >> 6) * 16 + (g >> 6) * 4 + (bl >> 6)]++; n++;
+    }
+    if (n < 20) return null;
+    for (let i = 0; i < 64; i++) h[i] /= n;
+    return Array.from(h);
+  }
+  const simil = (p, q) => { if (!p || !q) return 0; let s = 0; for (let i = 0; i < p.length; i++) s += Math.min(p[i], q[i]); return s; };
+  const learn = (name, sig) => { if (!name || !sig) return; (LOOK[name] = LOOK[name] || []).push(sig); if (LOOK[name].length > 6) LOOK[name].shift(); };
+  const lookScore = (name, sig) => Math.max(0, ...(LOOK[name] || []).map((t) => simil(t, sig)));
+
   function nameUnits(bought) {
     if (!last) return;
     const W = frame.width, H = frame.height, tx = 0.035 * W, ty = 0.045 * H;
     const bars = [...last.bench.map((b) => Object.assign(b, { zone: "bench" })), ...last.board.map((b) => Object.assign(b, { zone: "board" }))];
-    const used = new Set();
-    bars.forEach((b) => {
+    bars.forEach((b) => (b.sig = unitSig(b)));
+    const used = new Set(), near = new Set();
+    bars.forEach((b, k) => {
       const [cx, cy] = ucenter(b);
       let bi = -1, bd = 1e9;
-      unitMap.forEach((e, j) => { if (used.has(j)) return; const d = Math.abs(e.x - cx) / tx + Math.abs(e.y - cy) / ty; if (d < 2 && d < bd) { bd = d; bi = j; } });
-      if (bi >= 0) { used.add(bi); b.name = unitMap[bi].name; b.manual = unitMap[bi].manual; }
+      unitMap.forEach((e, j) => {
+        const d = Math.abs(e.x - cx) / tx + Math.abs(e.y - cy) / ty;
+        if (d < 2) near.add(k);
+        if (used.has(j) || d >= 2) return;
+        // même place mais apparence très différente : ce n'est sans doute plus la même unité
+        if (e.name && b.sig && e.sig && simil(e.sig, b.sig) < 0.3) return;
+        if (d < bd) { bd = d; bi = j; }
+      });
+      if (bi >= 0) { used.add(bi); b.name = unitMap[bi].name; }
     });
-    // unités disparues : gardées quelques lectures (le temps d'un glisser-déposer)
-    unitMap.forEach((e, j) => { if (!used.has(j) && e.name) pending.push({ ...e, ttl: 4 }); });
-    const fresh = bars.filter((b) => !b.name);
-    fresh.filter((b) => b.zone === "bench").sort((a, b) => a.box[0] - b.box[0]).forEach((b) => { if (bought.length) b.name = bought.shift(); });
-    fresh.filter((b) => !b.name).forEach((b) => {
-      const i = pending.findIndex((p) => p.zone !== b.zone) >= 0 ? pending.findIndex((p) => p.zone !== b.zone) : pending.length ? 0 : -1;
-      if (i >= 0) { b.name = pending[i].name; pending.splice(i, 1); }
+    unitMap.forEach((e, j) => { if (!used.has(j) && e.name) pending.push({ ...e, ttl: 6 }); });
+    // un achat arrive sur une case du banc qui était vide juste avant
+    bars.filter((b, k) => b.zone === "bench" && !near.has(k) && !b.name).sort((a, b) => a.box[0] - b.box[0])
+      .forEach((b) => { if (bought.length) { b.name = bought.shift(); learn(b.name, b.sig); } });
+    // unités déplacées / pas encore nommées : on cherche l'apparence la plus proche parmi ce qu'on connaît
+    bars.filter((b) => !b.name).forEach((b) => {
+      let best = null, bs = 0;
+      pending.forEach((p, i) => { const s = Math.max(simil(p.sig, b.sig), lookScore(p.name, b.sig)) + 0.05; if (s > bs) { bs = s; best = { i, name: p.name }; } });
+      Object.keys(LOOK).forEach((n) => { const s = lookScore(n, b.sig); if (s > bs) { bs = s; best = { name: n }; } });
+      if (best && bs >= 0.62) { b.name = best.name; if (best.i != null) pending.splice(best.i, 1); }
     });
-    pending = pending.filter((p) => --p.ttl > 0);
-    unitMap = bars.map((b) => { const [x, y] = ucenter(b); return { x, y, zone: b.zone, name: b.name || null, manual: b.manual }; });
+    pending = pending.filter((p) => --p.ttl > 0 && !bars.some((b) => b.name === p.name && Math.abs(ucenter(b)[0] - p.x) < tx));
+    bars.forEach((b) => { if (b.name && b.sig && b.manual) learn(b.name, b.sig); });
+    unitMap = bars.map((b) => { const [x, y] = ucenter(b); return { x, y, zone: b.zone, name: b.name || null, sig: b.sig }; });
     // tout est nommé : on met à jour le banc et le plateau du coach
     if (bars.length && bars.every((b) => b.name) && $("#autosync").checked) {
       const units = bars.map((b) => ({ name: b.name, star: b.star || 1, zone: b.zone }));
       const key = units.map((u) => u.zone + u.name + u.star).sort().join(",");
       if (key !== unitsKey) { unitsKey = key; window.TFTApp.apply({ units }); }
     }
+  }
+  // Nouvelle partie : le niveau redescend → on oublie tout ce qui concernait la partie précédente.
+  function checkNewGame() {
+    const lv = last && last.level ? last.level.v : null;
+    if (lv != null && lastLevel != null && lv < lastLevel && lv <= 2) {
+      unitMap = []; pending = []; unitsKey = ""; prevApplied = null;
+      window.TFTApp.newGame();
+    }
+    if (lv != null) lastLevel = lv;
   }
 
   // Version bureau : envoie ce qui a été lu au HUD transparent par-dessus le jeu.
@@ -570,8 +613,9 @@
     if (!u || !upick.value) return;
     u.name = upick.value;
     const [x, y] = ucenter(u);
+    learn(u.name, u.sig || unitSig(u));
     const e = unitMap.find((m) => Math.abs(m.x - x) < 2 && Math.abs(m.y - y) < 2);
-    if (e) { e.name = u.name; e.manual = true; } else unitMap.push({ x, y, zone: u.zone, name: u.name, manual: true });
+    if (e) e.name = u.name; else unitMap.push({ x, y, zone: u.zone, name: u.name, sig: u.sig });
     nameUnits([]); draw(); sendHud();
   };
   upick.onblur = () => setTimeout(() => (upick.hidden = true), 150);

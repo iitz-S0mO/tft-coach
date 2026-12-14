@@ -413,7 +413,7 @@
     const mid = c.board.filter((n) => ownedN.has(n) || U[n].cost <= (rc ? 3 : 3)).slice(0, rc ? rc + 4 : 7);
     const midLvl = rc ? rc + 4 : 7;
     const keep = [...ownedN].filter((n) => c.board.includes(n) || (alt && alt.comp.board.includes(n)));
-    const sell = [...ownedN].filter((n) => (L >= 6 || U[n].cost <= 2) && !res.slice(0, 3).some((r) => r.comp.board.includes(n)) && !S.units.some((u) => u.name === n && u.zone === "board"));
+    const sell = [...ownedN].filter((n) => (L >= 6 || U[n].cost <= 2) && !res.slice(0, 3).some((r) => r.comp.board.includes(n)) && !S.units.some((u) => u.name === n && u.zone === "board") && !(ADV.put || []).includes(n) && L >= 4);
     ADV.sell = sell;
     const phase = (t, lvl, now, body) => `<div class="phase${now ? " now" : ""}"><div class="ph">${t}<small>${lvl}</small></div>${body}</div>`;
     const pct = Math.round(top.unitScore * 100);
@@ -480,9 +480,16 @@
       const n = u.name, c = U[n].cost, own = inv.own[n] || 0;
       const inTop = top.findIndex((r) => r.comp.board.includes(n));
       let v, cls, why;
+      const inShop = shop.filter((x) => x.name === n).length;
+      const ownedTraits = new Set(S.units.filter((x) => x.zone !== "shop").flatMap((x) => U[x.name].traits));
+      const shared = U[n].traits.filter((t) => ownedTraits.has(t) && T.traits[t]);
+      const early = (S.level || 1) <= 4;
       if (S.gold < c) { v = "Pas assez d'or"; cls = "skip"; why = `Coûte ${c} 🪙.`; }
-      else if (inTop === 0) { v = "Acheter"; cls = "buy"; why = `Dans ta meilleure compo${top[0].comp.carries.some((x) => x[0] === n) ? " (carry !)" : ""}.`; }
+      else if (own % 3 + inShop >= 3 && c <= 3 && S.gold >= c * (3 - own % 3)) { v = "Acheter"; cls = "buy"; why = inShop >= 3 ? `Les ${inShop} : 2★ direct !` : "Avec ceux de la boutique, ça fait un 2★."; }
       else if (own && own % 3 === 2) { v = "Acheter"; cls = "buy"; why = "Ça te fait monter une étoile."; }
+      else if (early && c <= 2 && (own || inShop >= 2)) { v = "Acheter"; cls = "buy"; why = "Une paire en début de partie : bientôt 2★."; }
+      else if (early && shared.length && c <= 3) { v = "Acheter"; cls = "buy"; why = `Active ${shared.map(tfr).join(", ")} avec tes unités.`; }
+      else if (inTop === 0) { v = "Acheter"; cls = "buy"; why = `Dans ta meilleure compo${top[0].comp.carries.some((x) => x[0] === n) ? " (carry !)" : ""}.`; }
       else if (inTop > 0) { v = "Plutôt oui"; cls = "maybe"; why = `Utile pour la compo #${inTop + 1}.`; }
       else if (own) { v = "Si l'or le permet"; cls = "maybe"; why = `Tu en as déjà ${own} copie${own > 1 ? "s" : ""}.`; }
       else if (S.level <= 4 && c <= 2) { v = "Possible"; cls = "maybe"; why = "Utile pour tenir le début de partie."; }
@@ -501,6 +508,7 @@
   window.TFTApp = {
     names: T.units.map((u) => u[0]),
     cost: (n) => (U[n] ? U[n].cost : 0),
+    newGame() { S.units = []; S.comps = {}; S.items = []; update(); },
     advice: () => ADV,
     itemShort: (k) => ({ BF: "Épée", BOW: "Arc", ROD: "Baguette", TEAR: "Larme", VEST: "Cotte", CLOAK: "Cape", BELT: "Ceinture", GLOVE: "Gants", SPAT: "Spatule" })[k] || k.replace(/'s\b.*$/, "").split(" ")[0],
     itemLabel: (k) => COMP_NAME[k] || (T.recipes[k] ? k : null),
